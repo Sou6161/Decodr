@@ -35,3 +35,10 @@ apps/api/prisma/*.db
 coverage/
 
 *.md
+
+# Personal interview-prep material: kept locally, never published
+docs/interview-guide.md
+docs/decodr-from-zero.md
+docs/decodr-revision.md
+docs/Decodr-Interview-Handbook.pdf
+docs/Decodr-Revision-Book.pdf

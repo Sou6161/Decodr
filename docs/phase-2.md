@@ -1,6 +1,8 @@
 # Phase 2 — Upload, Extraction & Scanning
 
-> Historical build log from when the project was called Arcloom. It describes each phase as it shipped; for how the code works today see [interview-guide.md](interview-guide.md).
+> Historical build log from when the project was called Arcloom. It describes each phase as it shipped; for how the code works today see the [README](../README.md).
+>
+> **Since then:** ZIP upload and extraction (everything about `.zip` files on this page) were removed in November 2026. Projects are uploaded as folders only; the browser filters them to source files first. See the [README](../README.md).
 
 ZIP upload → extraction → repository scan, with live progress.
 

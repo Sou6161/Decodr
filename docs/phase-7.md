@@ -1,6 +1,8 @@
 # Phase 7 — Polish
 
-> Historical build log from when the project was called Arcloom. It describes each phase as it shipped; for how the code works today see [interview-guide.md](interview-guide.md).
+> Historical build log from when the project was called Arcloom. It describes each phase as it shipped; for how the code works today see the [README](../README.md).
+>
+> **Since then:** ZIP upload was removed in November 2026; the upload toast now confirms a folder upload.
 
 UX polish, animations, responsiveness, performance, and cleanup.
 
