@@ -20,8 +20,6 @@ Decodr is a codebase-analysis platform for React + TypeScript projects. Pick a p
 6. **Explain** — ask about the code and get a streamed answer grounded in real source, with conversation memory, `@file` mentions, pasted-error diagnosis, clickable citations, and tools the model uses to open and search files itself. Answers match the depth the question asks for.
 7. **Session isolation** — no login. Each visitor gets a 256-bit token in an httpOnly cookie and only ever sees their own uploads, which are deleted automatically after 48 hours.
 
-A full walkthrough of how every part works, with interview-style Q&A, is in [docs/interview-guide.md](docs/interview-guide.md).
-
 ---
 
 ## Tech stack
