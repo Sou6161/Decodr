@@ -23,10 +23,7 @@ import { classifyQuestion } from '../ai/intent.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 
-/**
- * How many other threads to name. Enough for continuity on a project someone
- * has really dug into, few enough that it stays a footnote in the prompt.
- */
+/** How many other threads to name. */
 const RELATED_THREADS = 5;
 
 export const conversationService = {
@@ -44,8 +41,7 @@ export const conversationService = {
     return toConversationWithMessagesDto(row);
   },
 
-  /** Renames a conversation. Titles are derived from the first question, which
-   *  is often not what the thread turned out to be about. */
+  /** Renames a conversation. */
   async rename(repositoryId: string, conversationId: string, title: string): Promise<void> {
     const { count } = await conversationRepository.rename(conversationId, repositoryId, title);
     if (count === 0) throw AppError.notFound('Conversation not found', 'CONVERSATION_NOT_FOUND');
@@ -58,12 +54,7 @@ export const conversationService = {
     }
   },
 
-  /**
-   * Records a reader's rating of an answer.
-   *
-   * Scoped through the conversation so a message id alone is not enough — the
-   * caller has to own the repository the conversation belongs to.
-   */
+  /** Records a reader's rating of an answer. */
   async rateMessage(
     repositoryId: string,
     conversationId: string,
@@ -87,13 +78,7 @@ export const conversationService = {
     if (count === 0) throw AppError.notFound('Message not found', 'MESSAGE_NOT_FOUND');
   },
 
-  /**
-   * Rewinds a thread to just before a message, deleting it and everything after.
-   *
-   * Editing a question used to copy it into the composer and leave the original
-   * turn in place, so the thread grew two near-identical questions and the model
-   * replayed both. Rewinding first makes an edit a replacement.
-   */
+  /** Rewinds a thread to just before a message, deleting it and everything after. */
   async rewindTo(
     repositoryId: string,
     conversationId: string,
@@ -112,13 +97,7 @@ export const conversationService = {
     await messageRepository.deleteFrom(conversationId, message.createdAt);
   },
 
-  /**
-   * Reads a shared thread by its token, with no session involved.
-   *
-   * Returns the messages and the project's name only — not its id, not its
-   * files, not the other conversations. A share link is a link to one
-   * transcript, not an opening into the project behind it.
-   */
+  /** Reads a shared thread by its token, with no session involved. */
   async getShared(token: string): Promise<SharedConversationResponse> {
     const trimmed = token.trim();
     if (!trimmed) throw AppError.notFound('Shared conversation not found', 'SHARE_NOT_FOUND');
@@ -157,21 +136,7 @@ export const conversationService = {
     if (count === 0) throw AppError.notFound('Conversation not found', 'CONVERSATION_NOT_FOUND');
   },
 
-  /**
-   * Answers a question and persists it.
-   *
-   * A new thread's conversation row is created BEFORE the model is called, and
-   * its id is announced on the stream. The AI call used to run first so that a
-   * provider error could not leave an orphaned conversation — but it also meant
-   * the reader's browser did not learn the thread's id until the answer
-   * finished, so stopping the very first answer left the saved text reachable
-   * only from the sidebar. The orphan is prevented explicitly instead: a thread
-   * created here is deleted again if the question fails with nothing to keep.
-   *
-   * Each question builds its own focused context, but the earlier turns of the
-   * thread are replayed to the model, so follow-ups ("why?", "what about the
-   * other one?") resolve against what was already said.
-   */
+  /** Answers a question and persists it. */
   async ask(params: {
     repositoryId: string;
     conversationId?: string;
@@ -183,8 +148,6 @@ export const conversationService = {
   }): Promise<AskResponse> {
     const { repositoryId, conversationId, question } = params;
 
-    // Verify an existing conversation belongs to this repository up front, and
-    // load its turns as the model's memory of the thread.
     let history: HistoryTurn[] = [];
     let summaryState: SummaryState = { summary: null, summarizedCount: 0 };
     let pendingSummary: { conversationId: string; history: HistoryTurn[] } | null = null;
@@ -202,31 +165,21 @@ export const conversationService = {
         summarizedCount: existing.summarizedCount,
       };
 
-      // Extending the rolling summary is work for the NEXT turn, so it must not
-      // delay this one. It was awaited here, adding a whole extra model call in
-      // front of every question on a long thread. Deferred below instead.
       pendingSummary = { conversationId, history };
     }
 
-    // Titles of the reader's other threads on this project, so a question that
-    // overlaps one can be answered with that in mind rather than from scratch.
-    // Titles only — the threads themselves are not replayed.
     const others = await conversationRepository.listByRepository(repositoryId);
     const relatedThreads = others
       .filter((c) => c.id !== conversationId)
       .slice(0, RELATED_THREADS)
       .map((c) => c.title);
 
-    // Create the thread up front so the reader's browser knows where the answer
-    // is being written, even if the connection never delivers it.
     const isNewThread = !conversationId;
     const conversation =
       conversationId ??
       (await conversationRepository.create(repositoryId, fallbackTitle(question))).id;
     if (isNewThread) params.stream?.onConversation?.(conversation);
 
-    // Mirror the streamed text so a stopped answer can still be saved — losing
-    // what someone already read is worse than keeping it marked as incomplete.
     let partial = '';
     const streamWithCapture = params.stream
       ? {
@@ -242,8 +195,6 @@ export const conversationService = {
         }
       : undefined;
 
-    // Generate the answer. Only the empty thread exists at this point; no
-    // messages are written until there is something to write.
     let result;
     try {
       result = await explainRepository(repositoryId, question, {
@@ -255,10 +206,7 @@ export const conversationService = {
       });
     } catch (err) {
       const stopped = params.signal?.aborted ?? false;
-      // A stop with nothing written yet has nothing worth keeping.
       if (!stopped || partial.trim().length === 0) {
-        // Nothing was saved, so a thread created for this question would sit in
-        // the sidebar empty. Remove it; an existing thread is left alone.
         if (isNewThread) {
           await conversationRepository
             .delete(conversation, repositoryId)
@@ -272,8 +220,6 @@ export const conversationService = {
         model: 'stopped',
         contextPaths: [],
         openedPaths: [],
-        // A stopped answer is incomplete by the reader's own choice, which is
-        // not the same as running out of budget — no "continue" is offered.
         truncated: false,
       };
     }
@@ -294,9 +240,6 @@ export const conversationService = {
     });
     await conversationRepository.touch(conversation);
 
-    // Now that the reader has their answer, catch the summary up in the
-    // background. Failure is logged and ignored — it only affects how much
-    // older context the next turn gets.
     if (pendingSummary) {
       const { conversationId: cid, history: turns } = pendingSummary;
       void maybeExtendSummary(turns, summaryState)
@@ -308,9 +251,6 @@ export const conversationService = {
         .catch((err) => logger.error('Background summary failed', err));
     }
 
-    // Suggest what to ask next, in the background. These reach the browser on
-    // the same delayed refetch as the generated title, so neither waits on the
-    // other and neither delays the answer.
     void generateFollowUps(question, result.answer)
       .then((followUps) =>
         followUps.length > 0
@@ -319,12 +259,6 @@ export const conversationService = {
       )
       .catch((err) => logger.error('Background follow-ups failed', err));
 
-    // Name the thread properly, in the background. The fallback title is already
-    // saved, so this only ever improves the sidebar — and it must not delay the
-    // answer the reader is waiting on.
-    // "hi man" has no subject to name, and asking for one produced "The user
-    // said \"hi man\"" in the sidebar. What they typed is already the best label
-    // a greeting can have.
     if (isNewThread && classifyQuestion(question) !== 'smalltalk') {
       void generateTitle(question)
         .then((title) =>

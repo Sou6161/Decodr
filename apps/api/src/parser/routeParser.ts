@@ -2,11 +2,7 @@ import ts from 'typescript';
 import type { ParsedRoute } from './types.js';
 import { rootTagIdentifier } from './astUtils.js';
 
-/**
- * Keys only a route object carries. An object literal is read as a route only
- * when it has a string `path` AND one of these — otherwise every nav config,
- * breadcrumb list or `{ path: 'src/x.ts' }` file record became a "route".
- */
+/** Keys only a route object carries. */
 const ROUTE_OBJECT_KEYS = new Set([
   'element',
   'Component',
@@ -19,27 +15,14 @@ const ROUTE_OBJECT_KEYS = new Set([
   'errorElement',
 ]);
 
-/**
- * Joins a child route's path onto its parent's, the way React Router does:
- * `/dashboard` + `settings` → `/dashboard/settings`. An absolute child path
- * stands on its own.
- */
+/** Joins a child route's path onto its parent's, the way React Router does: `/dashboard` + `settings` → `/dashboard/settings`. */
 function joinPath(parent: string, child: string): string {
   if (child.startsWith('/')) return child;
   if (!parent) return child === '*' ? '*' : `/${child}`;
   return `${parent.replace(/\/+$/, '')}/${child}`;
 }
 
-/**
- * Extracts React Router routes in both supported forms:
- *   1. JSX:    <Route path="/x" element={<Home/>} />  (also `component={Home}`)
- *   2. Config: createBrowserRouter([{ path: '/x', element: <Home/> }])
- *
- * Nested routes — `<Route>` inside `<Route>`, or a config object's `children`
- * — are stored with their full URL, not the relative segment written on the
- * child, which is meaningless on its own. Index routes take their parent's URL.
- * Only statically-analyzable string paths are captured; dynamic paths are skipped.
- */
+/** Extracts React Router routes in both supported forms: 1. */
 export function parseRoutes(sourceFile: ts.SourceFile): ParsedRoute[] {
   const routes: ParsedRoute[] = [];
   const seen = new Set<string>();
@@ -52,7 +35,6 @@ export function parseRoutes(sourceFile: ts.SourceFile): ParsedRoute[] {
   };
 
   const visit = (node: ts.Node, prefix: string): void => {
-    // <Route path="x">…children…</Route>
     if (ts.isJsxElement(node) && isRouteTag(node.openingElement.tagName)) {
       const own = routeFromJsx(node.openingElement.attributes, prefix);
       if (own) push(own);
@@ -60,13 +42,11 @@ export function parseRoutes(sourceFile: ts.SourceFile): ParsedRoute[] {
       for (const child of node.children) visit(child, childPrefix);
       return;
     }
-    // <Route path="x" />
     if (ts.isJsxSelfClosingElement(node) && isRouteTag(node.tagName)) {
       const own = routeFromJsx(node.attributes, prefix);
       if (own) push(own);
       return;
     }
-    // { path: 'x', element: <X/>, children: [...] }
     if (ts.isObjectLiteralExpression(node) && looksLikeRouteObject(node)) {
       const own = routeFromObject(node, prefix);
       if (own) push(own);
@@ -75,7 +55,6 @@ export function parseRoutes(sourceFile: ts.SourceFile): ParsedRoute[] {
         if (ts.isPropertyAssignment(prop) && prop.name.getText() === 'children') {
           visit(prop.initializer, childPrefix);
         } else {
-          // `element: <Layout>…</Layout>` may itself contain JSX routes.
           ts.forEachChild(prop, (n) => visit(n, prefix));
         }
       }
@@ -128,7 +107,6 @@ function routeFromJsx(attributes: ts.JsxAttributes, prefix: string): ParsedRoute
 }
 
 function routeComponentFromJsx(attributes: ts.JsxAttributes): string | null {
-  // element={<Home/>}
   const element = findAttr(attributes, 'element');
   if (element?.initializer && ts.isJsxExpression(element.initializer)) {
     const expr = element.initializer.expression;
@@ -137,7 +115,6 @@ function routeComponentFromJsx(attributes: ts.JsxAttributes): string | null {
       return rootTagIdentifier(opening.tagName);
     }
   }
-  // component={Home} / Component={Home}
   for (const name of ['component', 'Component']) {
     const attr = findAttr(attributes, name);
     if (attr?.initializer && ts.isJsxExpression(attr.initializer)) {

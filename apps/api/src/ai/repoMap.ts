@@ -1,18 +1,5 @@
 import type { ComponentWithPath } from '../repositories/componentRepository.js';
 
-/**
- * A compact index of an entire project.
- *
- * Retrieval only ever sends a handful of file bodies, which left the model blind
- * to everything it had not been handed — it could not say "that lives in
- * steam/library.tsx, which I can see but have not read". The map fixes that for
- * roughly 1% of the tokens the source itself would cost, because it is built
- * from structure already extracted at analysis time rather than from file text.
- *
- * Format, one line per file:
- *   app/settings.tsx (468L) :: SettingsScreen, useTheme() -> src/api/client.ts
- */
-
 /** Hard ceiling on the map. Well under any mode's budget, but bounded for huge repos. */
 const MAX_MAP_CHARS = 14_000;
 /** Imports listed per file — enough to show coupling without bloating the line. */
@@ -39,10 +26,7 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return out;
 }
 
-/**
- * Builds the map, densest files first so that if the budget runs out it is the
- * least informative entries (files declaring nothing) that get dropped.
- */
+/** Builds the map densest files first, so a tight budget drops the least informative entries. */
 export function buildRepoMap(input: RepoMapInput): string {
   const { files, components, hooks, routes, imports } = input;
   if (files.length === 0) return '';
@@ -87,7 +71,6 @@ export function buildRepoMap(input: RepoMapInput): string {
     total += e.line.length + 1;
   }
 
-  // Paths read better grouped by folder than by the density used for budgeting.
   kept.sort();
   const header =
     `PROJECT MAP — every file in the repository (${files.length} files). ` +

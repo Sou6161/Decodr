@@ -2,10 +2,7 @@ import dagre from '@dagrejs/dagre';
 import { MarkerType, Position, type Edge, type Node } from '@xyflow/react';
 import type { GraphNodeData, RepositoryGraph } from '@decodr/types';
 
-/**
- * React Flow requires node data to satisfy Record<string, unknown> (a mapped
- * type does; an interface does not). `dimmed` is a UI-only flag toggled by search.
- */
+/** React Flow requires node data to satisfy Record<string, unknown> (a mapped type does; an interface does not). */
 export type ComponentNodeData = { [K in keyof GraphNodeData]: GraphNodeData[K] } & {
   dimmed?: boolean;
 };
@@ -14,11 +11,7 @@ export type ComponentFlowNode = Node<ComponentNodeData, 'component'>;
 const NODE_WIDTH = 210;
 const NODE_HEIGHT = 66;
 
-/**
- * Computes a top-down layered layout for the component graph with dagre.
- * Positions are derived at render time (nothing is persisted), so the same
- * graph always lays out deterministically.
- */
+/** Computes a top-down layered layout for the component graph with dagre. */
 export function layoutGraph(graph: RepositoryGraph): {
   nodes: ComponentFlowNode[];
   edges: Edge[];

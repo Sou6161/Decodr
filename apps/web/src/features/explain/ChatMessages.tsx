@@ -16,10 +16,7 @@ export function ChatMessages({
   onContinue,
 }: {
   messages: Message[];
-  /**
-   * Rewinds the thread to this question and puts it back in the composer, so
-   * the new wording replaces the turn instead of being appended beneath it.
-   */
+  /** Puts a question back in the composer; sending it replaces that turn. */
   onEdit?: (message: Message) => void;
   /** Re-asks the question that produced the last answer. */
   onRegenerate?: (question: string) => void;
@@ -92,7 +89,6 @@ function MessageActions({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard may be blocked; the text is still selectable.
     }
   };
   const btn =
@@ -119,7 +115,6 @@ function MessageActions({
       )}
       {onRate && (
         <>
-          {/* Clicking the lit thumb clears it, so a mis-click is undoable. */}
           <button
             type="button"
             aria-label="This answer was useful"
@@ -144,14 +139,7 @@ function MessageActions({
   );
 }
 
-/**
- * A question as the reader wrote it.
- *
- * Exported because the pending state renders one too, and when the two were
- * styled separately they drifted — the pending copy lost `whitespace-pre-wrap`,
- * so a pasted multi-line question showed as one paragraph until the answer
- * arrived and the saved message replaced it.
- */
+/** A question as the reader wrote it. */
 export function UserBubble({
   content,
   onEdit,
@@ -160,15 +148,8 @@ export function UserBubble({
   onEdit?: () => void;
 }) {
   return (
-    // w-full on both wrappers, which is load-bearing: `items-end` makes a
-    // column's children shrink to fit, so `max-w-[85%]` on the bubble was
-    // resolving against a box that was itself sized by the bubble. The browser
-    // settles that circular constraint at a few characters wide, which is why
-    // "hi man" came out broken across two lines.
     <div className="group flex w-full flex-col items-end">
       <div className="flex w-full justify-end">
-        {/* whitespace-pre-wrap: a multi-line question the user typed should keep
-            the shape they gave it rather than collapsing into one run-on line. */}
         <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-foreground px-4 py-2.5 text-sm leading-relaxed text-background">
           {content}
         </div>
@@ -192,8 +173,6 @@ function AssistantCard({
   onContinue?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  // Files the model went and fetched mid-answer, highlighted so the difference
-  // from up-front retrieval is visible.
   const opened = new Set(message.openedPaths ?? []);
   const total = message.contextPaths.length;
   const shown = expanded ? message.contextPaths : message.contextPaths.slice(0, CONTEXT_PREVIEW);
@@ -203,8 +182,6 @@ function AssistantCard({
     <Card className="group p-5">
       <Markdown content={message.content} {...(onOpenFile ? { onOpenFile } : {})} />
 
-      {/* An answer that ran out of budget used to end in a line of italics
-          telling the reader to ask it to continue. This is that, as a button. */}
       {message.truncated && onContinue && (
         <div className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface-raised/50 px-3 py-2">
           <p className="flex-1 text-[11px] text-subtle">

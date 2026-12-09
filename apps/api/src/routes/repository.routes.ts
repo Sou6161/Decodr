@@ -9,11 +9,9 @@ import { askLimiter, uploadLimiter } from '../middleware/rateLimit.js';
 /** /api/repositories — every `/:id` route is gated to the caller's session. */
 export const repositoryRouter: Router = Router();
 
-// Collection routes (scoped to the caller by owner token, not by :id).
 repositoryRouter.get('/', asyncHandler(repositoryController.list));
 repositoryRouter.post('/folder', uploadLimiter, uploadFolder, asyncHandler(repositoryController.uploadFolder));
 
-// Everything addressed by :id must belong to the caller's session.
 const owned = asyncHandler(requireOwnedRepository);
 
 repositoryRouter.get('/:id', owned, asyncHandler(repositoryController.detail));
@@ -25,7 +23,6 @@ repositoryRouter.get('/:id/file', owned, asyncHandler(repositoryController.fileC
 repositoryRouter.get('/:id/graph', owned, asyncHandler(repositoryController.graph));
 repositoryRouter.get('/:id/dashboard', owned, asyncHandler(repositoryController.dashboard));
 
-// Persistent explanation conversations
 repositoryRouter.get('/:id/conversations', owned, asyncHandler(conversationController.list));
 repositoryRouter.post('/:id/conversations/ask', owned, askLimiter, asyncHandler(conversationController.ask));
 repositoryRouter.post(
@@ -42,8 +39,6 @@ repositoryRouter.patch(
   owned,
   asyncHandler(conversationController.rate),
 );
-// Deletes this message and every later one: what an edited question does before
-// it is re-asked, so the new wording replaces the old turn.
 repositoryRouter.delete(
   '/:id/conversations/:cid/messages/:mid',
   owned,

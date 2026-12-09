@@ -7,7 +7,6 @@ export const uploadApi = {
   uploadFolder: (name: string, files: PickedFile[]) => {
     const form = new FormData();
     form.append('name', name);
-    // Manifest and files share the same order so the server can pair them.
     form.append('manifest', JSON.stringify(files.map((f) => f.path)));
     for (const f of files) form.append('files', f.file, f.file.name);
     return apiClient.postForm<UploadRepositoryResponse>('/repositories/folder', form);

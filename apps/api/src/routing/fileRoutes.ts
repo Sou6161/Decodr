@@ -1,10 +1,4 @@
-/**
- * File-based route detection for conventions where the router is derived from
- * the filesystem rather than from JSX: Expo Router and Next.js (App + Pages
- * routers). This maps file *paths* to URL routes exactly as those frameworks do
- * — it inspects paths, never source text, so it complements the AST-based
- * React Router parser.
- */
+/** Detects file-based routes for Expo Router and Next.js (App and Pages routers). */
 
 export interface DerivedRoute {
   /** URL path, e.g. "/rides/:id". */
@@ -18,12 +12,7 @@ const ROUTE_EXT = /\.(tsx|ts|jsx|js)$/;
 const stripExt = (name: string): string => name.replace(ROUTE_EXT, '');
 const baseName = (path: string): string => path.split('/').pop() ?? path;
 
-/**
- * Maps a path segment to its URL form:
- *  - route groups `(group)` are omitted from the URL
- *  - catch-all `[...rest]` / `[[...rest]]` → `*`
- *  - dynamic `[id]` → `:id`
- */
+/** Maps a path segment to its URL form: `(group)` is dropped, `[...rest]` becomes `*`, `[id]` becomes `:id`. */
 function transformSegment(segment: string): string | null {
   if (/^\(.*\)$/.test(segment)) return null;
   if (/^\[\[?\.\.\..+\]\]?$/.test(segment)) return '*';
@@ -93,11 +82,7 @@ function nextPagesRoutes(prefix: string, under: string[]): DerivedRoute[] {
     });
 }
 
-/**
- * Detects the routing convention per candidate directory and derives routes.
- * Markers keep false positives low: a folder literally named `app` is only
- * treated as a router when it contains `page.*` (Next) or `_layout.*` (Expo).
- */
+/** Detects the routing convention per candidate directory and derives routes. */
 export function deriveFileBasedRoutes(paths: string[]): DerivedRoute[] {
   const routes: DerivedRoute[] = [];
 
@@ -118,7 +103,6 @@ export function deriveFileBasedRoutes(paths: string[]): DerivedRoute[] {
     if (looksNext) routes.push(...nextPagesRoutes(prefix, under));
   }
 
-  // Dedupe by URL path (multiple index files can map to "/").
   const seen = new Set<string>();
   return routes.filter((r) => {
     if (seen.has(r.routePath)) return false;

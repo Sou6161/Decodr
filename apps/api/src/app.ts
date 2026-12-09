@@ -14,10 +14,7 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Behind Render/Vercel proxies; needed for correct client IPs.
   app.set('trust proxy', 1);
-  // Security headers. crossOriginResourcePolicy is relaxed because the API is
-  // consumed from a different origin than the one serving it.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(
     cors({
@@ -28,12 +25,10 @@ export function createApp(): Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(attachOwner);
-  // After attachOwner so limits are keyed by session, not shared IP.
   app.use('/api', generalLimiter);
 
   app.use('/api', apiRouter);
 
-  // 404 then the terminal error handler — order matters.
   app.use(notFound);
   app.use(errorHandler);
 

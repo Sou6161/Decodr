@@ -16,7 +16,6 @@ export interface Message {
   contextPaths: string[];
   /** Subset of contextPaths the model opened itself, rather than retrieval choosing. */
   openedPaths: string[];
-  /** Model that produced the message (assistant messages only). */
 
   /** Follow-up questions the model proposed with this answer. */
   followUps: string[];

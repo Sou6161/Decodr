@@ -24,11 +24,7 @@ interface MutableNode {
   children: Map<string, MutableNode>;
 }
 
-/**
- * Aggregates repository insights for the dashboard. Totals come from the
- * denormalized counts; rankings and the folder *tree* are computed from the
- * component/file rows.
- */
+/** Aggregates repository insights for the dashboard. */
 export async function getDashboard(repositoryId: string): Promise<DashboardStats> {
   const repo = await repositoryRepository.findById(repositoryId);
   if (!repo) {
@@ -51,7 +47,6 @@ export async function getDashboard(repositoryId: string): Promise<DashboardStats
     .slice(0, RANK_LIMIT)
     .map((c) => ({ name: c.name, filePath: c.file.path, value: c.importedByCount }));
 
-  // Components-per-file, so each file/folder node carries a component count.
   const componentsByPath = new Map<string, number>();
   for (const c of components) {
     componentsByPath.set(c.file.path, (componentsByPath.get(c.file.path) ?? 0) + 1);

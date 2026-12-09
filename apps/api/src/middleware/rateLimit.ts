@@ -1,30 +1,13 @@
 import rateLimit, { ipKeyGenerator, type RateLimitRequestHandler } from 'express-rate-limit';
 import { AppError } from '../utils/AppError.js';
 
-/**
- * Rate limits, in two layers. There is no login, so these are the only thing
- * standing between a public demo and an unbounded bill.
- *
- * 1. Per session (the owner token). This is the limit a real visitor meets.
- *    Keying on the token rather than IP is deliberate: several visitors can
- *    share an IP (offices, mobile carriers, corporate VPNs), and IP-based
- *    limits would punish them for each other's usage.
- *
- * 2. Per IP, set several times higher. The session limit alone had a hole: a
- *    script that never sends the cookie back is minted a fresh token — and so
- *    a fresh, empty bucket — on every request. The IP ceiling bounds that,
- *    while staying loose enough that a shared IP is not the bottleneck for the
- *    people behind it.
- */
+/** Rate limits, in two layers. */
 function keyBySession(req: { ownerToken?: string; ip?: string }): string {
   if (req.ownerToken) return req.ownerToken;
   return keyByIp(req);
 }
 
-/**
- * ipKeyGenerator normalises IPv6 to its /64 prefix — without it a single
- * client could rotate through addresses in its own subnet and bypass the limit.
- */
+/** Keys IPv6 by its /64 prefix so one client can't dodge the limit by rotating addresses. */
 function keyByIp(req: { ip?: string }): string {
   return req.ip ? ipKeyGenerator(req.ip) : 'unknown';
 }
@@ -65,10 +48,7 @@ export const uploadLimiter: RateLimitRequestHandler[] = [
   limiter(HOUR, 20 * IP_MULTIPLIER, keyByIp, 'Upload limit reached for your network. Please try again later.'),
 ];
 
-/**
- * AI questions cost real money per call, so this is the limit that actually
- * protects the budget.
- */
+/** AI questions cost real money per call, so this is the limit that actually protects the budget. */
 export const askLimiter: RateLimitRequestHandler[] = [
   limiter(HOUR, 40, keyBySession, 'You have reached the hourly question limit. Please try again later.'),
   limiter(

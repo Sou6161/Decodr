@@ -2,11 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * Route-level tests: the real Express app, middleware order and error
- * envelope, over real HTTP. Only the data layer is faked, so no database is
- * needed — what is under test is what the server does with a request.
- */
+/** Route-level tests: the real Express app, middleware order and error envelope, over real HTTP. */
 const repo = {
   findById: vi.fn(),
   list: vi.fn(),

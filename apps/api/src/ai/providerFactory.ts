@@ -4,11 +4,7 @@ import { logger } from '../utils/logger.js';
 import type { AIProvider } from './types.js';
 import { OpenAIProvider } from './providers/OpenAIProvider.js';
 
-/**
- * Resolves the active AI provider from configuration. Only OpenAI is wired in
- * the MVP; the remaining cases are explicit extension points so the intended
- * shape of the abstraction is obvious.
- */
+/** Resolves the active AI provider from configuration. */
 export function createAIProvider(): AIProvider {
   switch (env.AI_PROVIDER) {
     case AIProviderName.OpenAI:
@@ -17,7 +13,6 @@ export function createAIProvider(): AIProvider {
         model: env.AI_MODEL,
         fallbacks: modelChain.slice(1),
         baseURL: env.OPENAI_BASE_URL,
-        // OpenRouter attribution headers (harmless/ignored by other providers).
         headers: {
           'HTTP-Referer': primaryOrigin,
           'X-Title': env.AI_SITE_NAME,

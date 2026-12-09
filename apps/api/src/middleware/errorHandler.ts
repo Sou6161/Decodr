@@ -11,8 +11,6 @@ export function asyncHandler<
   T extends RequestHandler,
 >(handler: T): RequestHandler {
   return (req, res, next) => {
-    // Tracked so a deploy waits for the handler to finish rather than cutting
-    // it off — see utils/inflight.ts.
     track(Promise.resolve(handler(req, res, next))).catch(next);
   };
 }
@@ -32,8 +30,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       const key = issue.path.join('.') || '_';
       (details[key] ??= []).push(issue.message);
     }
-    // Surface the real reason. "Request validation failed" told the reader
-    // nothing, leaving them to guess which field was wrong and why.
     const reasons = Object.values(details).flat();
     apiError = {
       code: 'VALIDATION_ERROR',

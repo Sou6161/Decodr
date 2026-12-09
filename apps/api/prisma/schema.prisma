@@ -1,9 +1,4 @@
 // Arcloom data model.
-//
-// A Repository is the aggregate root. Analysis produces Files, Components,
-// Hooks and Routes, plus ComponentEdges that form the relationship graph.
-// The graph is persisted (Component nodes + ComponentEdge edges) so it can be
-// served and re-rendered without re-parsing the source.
 
 generator client {
   provider = "prisma-client-js"
@@ -80,9 +75,7 @@ model File {
   sizeBytes Int
   lineCount Int
 
-  /// Source text, kept so explanations survive a restart. Uploaded files live on
-  /// an ephemeral disk on most hosts, so the disk copy cannot be relied on.
-  /// Capped at CONTENT_LIMIT bytes; null means "read from disk" (legacy rows).
+  /// Source text, kept so explanations survive a restart.
   content   String?
 
   components Component[]
@@ -90,10 +83,7 @@ model File {
 
   @@unique([repositoryId, path])
   @@index([repositoryId])
-  /// Trigram index for the model's search_code tool, which runs a
-  /// case-insensitive substring match (ILIKE '%q%') over source. Without it
-  /// every search scanned the content of every file. Needs pg_trgm, which the
-  /// migration enables.
+  /// Trigram index so the search_code tool's ILIKE '%q%' doesn't scan every file.
   @@index([content(ops: raw("gin_trgm_ops"))], type: Gin)
 }
 
@@ -155,15 +145,12 @@ model Conversation {
   title    String
   messages Message[]
 
-  /// Rolling summary of turns that have aged out of the verbatim window, so a
-  /// long thread keeps its early context without replaying every message.
+  /// Rolling summary of turns that have aged out of the verbatim window, so a long thread keeps its early context without replaying every message.
   summary String?
-  /// How many messages the summary already covers. Lets the summary be extended
-  /// incrementally instead of regenerated from scratch on every turn.
+  /// How many messages the summary already covers.
   summarizedCount Int @default(0)
 
-  /// Opt-in read-only share token. Null — the default for every conversation —
-  /// means private: reachable only through the owner's session.
+  /// Opt-in read-only share token.
   shareToken String? @unique
 
   createdAt DateTime @default(now())
@@ -182,24 +169,20 @@ model Message {
 
   /// For assistant messages: the focused context files sent to the model.
   contextPaths String[] @default([])
-  /// Of those, the files the model chose to open itself via the read_files tool,
-  /// rather than ones retrieval picked up front.
+  /// Of those, the files the model chose to open itself via the read_files tool, rather than ones retrieval picked up front.
   openedPaths  String[] @default([])
   /// The model that produced an assistant message.
   model String?
 
-  /// Reader feedback on an assistant message: 1 for useful, -1 for not, null
-  /// for untouched. There was no signal at all about which answers land.
+  /// Reader feedback on an assistant message: 1 for useful, -1 for not, null for untouched.
   feedback     Int?
   /// Optional free text explaining a thumbs-down.
   feedbackNote String?
 
-  /// Follow-up questions the model proposed with this answer. Persisted so the
-  /// chips survive a reload, like the rest of the thread.
+  /// Follow-up questions the model proposed with this answer.
   followUps String[] @default([])
 
-  /// Set when the answer ran out of token budget. The thread offers to resume
-  /// it rather than printing a note telling the reader to ask.
+  /// Set when the answer ran out of token budget.
   truncated Boolean @default(false)
 
   createdAt DateTime @default(now())

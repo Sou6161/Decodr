@@ -1,16 +1,7 @@
 import { prisma } from '../database/prisma.js';
 import type { ToolSpec } from './types.js';
 
-/**
- * Tools that answer questions the file reader cannot.
- *
- * Retrieval picks files from keywords in the question, which misses whenever the
- * wording and the filenames disagree — "how do users log in?" will not surface
- * `session.ts`. These let the model go and look instead of guessing: search the
- * source text, follow the import graph, or jump straight to a definition. All
- * three read data the analysis step already stored, so none of them cost an
- * extra parse or an index.
- */
+/** Tools that answer questions the file reader cannot. */
 
 export const SEARCH_CODE_TOOL: ToolSpec = {
   name: 'search_code',
@@ -109,10 +100,6 @@ export async function runFindUsages(repositoryId: string, rawArgs: string): Prom
     include: { file: { select: { path: true } } },
   });
 
-  // The graph only covers React components. Asked about a class, hook, helper or
-  // type, this used to answer "no component named X" — which the model then
-  // reported as "X isn't used anywhere". Fall back to searching the source so a
-  // miss produces the real answer rather than a confident wrong one.
   if (!component) {
     const found = await runSearchCode(repositoryId, JSON.stringify({ query: name }));
     return (

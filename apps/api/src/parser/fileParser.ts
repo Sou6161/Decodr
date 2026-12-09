@@ -29,11 +29,7 @@ interface ExportInfo {
   defaultAnon: ts.Expression | null;
 }
 
-/**
- * Parses one source file into components, hooks, imports, and routes using the
- * TypeScript AST (no regular expressions). Purely syntactic — no type-checker —
- * which keeps it fast and dependency-light.
- */
+/** Parses one source file into components, hooks, imports, and routes using the TypeScript AST (no regular expressions). */
 export function parseFile(
   filePath: string,
   content: string,
@@ -45,7 +41,7 @@ export function parseFile(
     filePath,
     content,
     ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
+    true,
     scriptKindFor(filePath),
   );
 
@@ -66,7 +62,6 @@ function toImport(specifier: string, resolve: Resolve, names: ParsedImportName[]
   return {
     moduleSpecifier: specifier,
     resolvedPath,
-    // An alias that resolved is local code; an unresolved bare name is a package.
     isExternal: resolvedPath === null && !isRelativeSpecifier(specifier),
     names,
   };
@@ -114,16 +109,7 @@ function requireSpecifier(node: ts.Expression): string | null {
   return null;
 }
 
-/**
- * Imports that are not import declarations, but bind a local name to another
- * module just the same:
- *
- *   const Settings = lazy(() => import('./Settings'));   // code-split route
- *   const Header = require('./Header');                    // CommonJS
- *
- * Both read as default imports. Route-level code splitting is common enough
- * that ignoring it left a router's every screen disconnected from the graph.
- */
+/** Reads `lazy(() => import('./X'))` and `require('./X')` as default imports, so code-split screens stay in the graph. */
 function parseLazyImports(sourceFile: ts.SourceFile, resolve: Resolve): ParsedImport[] {
   const imports: ParsedImport[] = [];
   for (const statement of sourceFile.statements) {
@@ -139,7 +125,6 @@ function parseLazyImports(sourceFile: ts.SourceFile, resolve: Resolve): ParsedIm
           toImport(specifier, resolve, [{ local: decl.name.text, imported: 'default', isDefault: true }]),
         );
       } else if (!lazySpec && ts.isObjectBindingPattern(decl.name)) {
-        // const { Header, Footer: Foot } = require('./layout')
         const names: ParsedImportName[] = [];
         for (const el of decl.name.elements) {
           if (!ts.isIdentifier(el.name)) continue;
@@ -170,7 +155,6 @@ function parseReExports(sourceFile: ts.SourceFile, resolve: Resolve): ParsedReEx
     if (!clause) {
       out.push({ exported: '*', imported: '*', resolvedPath });
     } else if (ts.isNamespaceExport(clause)) {
-      // export * as UI from './ui' — UI.Button is followed through '*'.
       out.push({ exported: clause.name.text, imported: '*', resolvedPath });
     } else {
       for (const el of clause.elements) {
@@ -235,8 +219,6 @@ function collectExports(sourceFile: ts.SourceFile): ExportInfo {
       }
     } else if (
       ts.isExportDeclaration(statement) &&
-      // `export { X } from './x'` re-exports another file's X; it says nothing
-      // about a local X, so it belongs to parseReExports, not here.
       !statement.moduleSpecifier &&
       statement.exportClause &&
       ts.isNamedExports(statement.exportClause)
@@ -262,10 +244,6 @@ function collectDeclarations(
   const components: ParsedComponent[] = [];
   const hooks: ParsedHook[] = [];
 
-  // `inlineExport` covers the `export function Foo()` / `export const Foo =`
-  // form, where the keyword sits on the declaration itself. collectExports only
-  // sees `export { Foo }` and `export default`, so without this the most common
-  // React export style was reported as not exported.
   const exportMeta = (name: string, defaultInline: boolean, inlineExport: boolean) => {
     const isDefault = defaultInline || exports.defaultName === name;
     const isExported = isDefault || inlineExport || exports.named.has(name);
@@ -335,7 +313,6 @@ function collectDeclarations(
     }
   }
 
-  // Anonymous `export default () => <jsx/>` / `export default memo(...)`.
   if (exports.defaultAnon && isComponentInitializer(exports.defaultAnon)) {
     const name = nameFromPath(filePath);
     if (!components.some((c) => c.name === name)) {

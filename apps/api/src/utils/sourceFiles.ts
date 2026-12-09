@@ -31,33 +31,18 @@ export const IGNORED_DIRECTORIES = new Set([
   '.idea',
   '.vscode',
   '__pycache__',
-  // Decodr's own runtime dirs (so analyzing Decodr doesn't scan uploaded repos).
   'storage',
   '_uploads',
 ]);
 
-/**
- * Manifest files kept alongside source. They aren't parsed for components, but
- * they're the only place that answers "which AI / database / libraries does this
- * project use?" — questions no amount of component code can satisfy.
- *
- * Deliberately excludes `.env` itself: only the committed `.example` variants,
- * which hold placeholders rather than real secrets.
- */
+/** Manifest files kept alongside source. */
 export const MANIFEST_FILES = new Set([
   'package.json',
   '.env.example',
   '.env.sample',
 ]);
 
-/**
- * tsconfig.json, tsconfig.app.json, jsconfig.json. Kept so the parser can read
- * `paths`/`baseUrl` and resolve `@/…` imports, which otherwise produced no
- * edges at all in most Vite and Next projects.
- *
- * Must stay in sync with the server upload filter (`middleware/upload.ts`) and
- * the client filter (`collectFiles.ts`).
- */
+/** tsconfig.json, tsconfig.app.json, jsconfig.json. */
 export const CONFIG_MANIFEST_RE = /^(tsconfig(\.[\w-]+)?|jsconfig)\.json$/i;
 
 /** True if the file is a manifest worth keeping for context (not for parsing). */

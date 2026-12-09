@@ -4,16 +4,6 @@ import { Spinner } from '@/components/ui';
 import { useFileContent } from './hooks';
 import { cn } from '@/utils/cn';
 
-/**
- * Reads a file from the project, beside the answer that cited it.
- *
- * Answers name files and line numbers constantly, and until now those were
- * characters on a screen: checking one meant going back to your editor and
- * finding it by hand, which nobody does, which means answers were taken on
- * trust. Opening the source next to the claim is what makes a citation worth
- * printing.
- */
-
 /** A cited location: a path, and the line the answer pointed at. */
 export interface FileTarget {
   path: string;
@@ -34,7 +24,6 @@ export function FileViewer({
   const [copied, setCopied] = useState(false);
   const lineRef = useRef<HTMLDivElement>(null);
 
-  // Esc closes, as it does for the composer and every dialog in the app.
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
@@ -44,8 +33,6 @@ export function FileViewer({
     return () => window.removeEventListener('keydown', onKey);
   }, [target, onClose]);
 
-  // Jump to the cited line once the source has rendered. Opening a 600-line
-  // file at the top when the answer pointed at line 412 is not an answer.
   useEffect(() => {
     if (!data || !target?.line) return;
     lineRef.current?.scrollIntoView({ block: 'center' });
@@ -58,7 +45,6 @@ export function FileViewer({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard can be blocked; the text is still selectable.
     }
   };
 
@@ -69,8 +55,6 @@ export function FileViewer({
     <AnimatePresence>
       {target && (
         <>
-          {/* Tapping away closes it. On a phone the panel is full width, so
-              this is mostly here for the desktop layout. */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -162,8 +146,6 @@ export function FileViewer({
                           >
                             {n}
                           </span>
-                          {/* A zero-width space keeps empty lines at full
-                              height, so the gutter stays aligned with the code. */}
                           <span className="pr-4">{text || '​'}</span>
                         </div>
                       );

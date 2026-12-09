@@ -3,11 +3,7 @@ import { GraphNodeKind } from '@decodr/types';
 import { componentRepository } from '../repositories/componentRepository.js';
 import { edgeRepository } from '../repositories/edgeRepository.js';
 
-/**
- * Assembles the persisted relationship graph for a repository: component nodes
- * (with display metadata) and RENDERS edges. Positions are computed client-side
- * at render time, so none are stored.
- */
+/** Assembles the persisted relationship graph for a repository: component nodes (with display metadata) and RENDERS edges. */
 export async function getRepositoryGraph(
   repositoryId: string,
 ): Promise<RepositoryGraph> {

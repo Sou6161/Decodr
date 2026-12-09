@@ -22,9 +22,6 @@ export function RepositoryCard({ repository }: { repository: Repository }) {
     STAT('Routes', repository.routeCount),
   ];
 
-  // The delete button and its dialog sit OUTSIDE the Link on purpose: nested
-  // inside it, a click on "Delete" bubbles up and navigates to the project that
-  // was just removed.
   return (
     <div className="group relative h-full">
       <Link to={`/repositories/${repository.id}`} className="block h-full">
@@ -37,7 +34,6 @@ export function RepositoryCard({ repository }: { repository: Repository }) {
             <Badge tone={status.tone}>{status.label}</Badge>
           </div>
 
-          {/* The four counts as stops along this project's line. */}
           <div className="relative mt-6">
             <span
               aria-hidden

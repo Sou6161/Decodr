@@ -1,11 +1,6 @@
 @import 'tailwindcss';
 
-/*
- * Decodr — "transit map" theme.
- * Light map paper with a faint grid, near-black ink, and bold flat route
- * colours (teal, orange, raspberry, sunflower, blue, lime) used the way a
- * metro map uses its lines: one colour per route, white stations on top.
- */
+/* Decodr — "transit map" theme. */
 @theme {
   /* Paper and panels */
   --color-background: #f3f4ef;
@@ -113,10 +108,7 @@
   }
 }
 
-/*
- * Ink panels (the app sidebar): the same tokens flipped for a dark signage
- * column, so anything rendered inside picks the right colours by itself.
- */
+/* Ink panels (the app sidebar): the same tokens flipped for a dark signage column, so anything rendered inside picks the right colours by itself. */
 .theme-ink {
   --color-background: #15181b;
   --color-surface: #1b1e22;

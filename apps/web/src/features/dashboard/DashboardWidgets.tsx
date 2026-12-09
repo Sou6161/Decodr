@@ -4,10 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
 
-/**
- * The headline numbers as a station departure board: a dark panel where every
- * digit sits on its own split-flap tile and flips into place.
- */
+/** The headline numbers as a station departure board: a dark panel where every digit sits on its own split-flap tile and flips into place. */
 export function DepartureBoard({
   title,
   note,

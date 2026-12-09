@@ -71,12 +71,7 @@ function Nav() {
   );
 }
 
-/* ------------------------------------------------------------------ hero */
-
-/**
- * Laid out like a printed network map: a title block on one side, the map on
- * the other, and the key running along the bottom edge.
- */
+/** Laid out like a printed network map: a title block on one side, the map on the other, and the key running along the bottom edge. */
 function Hero() {
   return (
     <section className="py-10 lg:py-14">
@@ -146,8 +141,6 @@ function MapKey() {
   );
 }
 
-/* --------------------------------------------------------------- journey */
-
 interface StopProps {
   n: number;
   name: string;
@@ -159,10 +152,7 @@ interface StopProps {
   last?: boolean;
 }
 
-/**
- * The rest of the page is one line with three stops. A small train rides the
- * rail as you scroll, so the reader travels the route the code does.
- */
+/** The rest of the page is one line with three stops. */
 function Journey() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 70%', 'end 70%'] });
@@ -195,13 +185,11 @@ function Journey() {
 function Stop({ n, name, color, lead, points, exhibit, first, last }: StopProps) {
   return (
     <div className="relative pb-16 pl-14 sm:pl-24">
-      {/* This stop's stretch of rail, in its line colour. */}
       <span
         aria-hidden
         className={cn('absolute bottom-0 left-[22px] w-[10px] sm:left-[30px]', first ? 'top-5' : 'top-0')}
         style={{ background: color }}
       />
-      {/* Buffer stop at the end of the line, where the train comes to rest. */}
       {last && (
         <span aria-hidden className="absolute bottom-0 left-[14px] h-[10px] w-[26px] rounded-full bg-foreground sm:left-[22px]" />
       )}
@@ -243,8 +231,6 @@ function Stop({ n, name, color, lead, points, exhibit, first, last }: StopProps)
     </div>
   );
 }
-
-/* ---------------------------------------------------------- stop exhibits */
 
 const SCAN_LINES = [
   { text: '$ decodr ./my-app', tone: 'prompt' },
@@ -415,8 +401,6 @@ const STOPS: Omit<StopProps, 'first' | 'last'>[] = (
   ] as Omit<StopProps, 'n' | 'first' | 'last'>[]
 ).map((s, i) => ({ ...s, n: i + 1 }));
 
-/* ---------------------------------------------------------------- ticket */
-
 const STACK = [
   'React 19', 'TypeScript', 'TS Compiler API', 'React Flow', 'Zustand',
   'TanStack Query', 'Node', 'Express', 'Prisma', 'PostgreSQL', 'Tailwind v4',
@@ -435,7 +419,6 @@ function Ticket() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         className="pop relative mx-auto flex max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-surface md:flex-row"
       >
-        {/* Main part of the ticket */}
         <div className="flex-1 p-7 sm:p-10">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-subtle">
@@ -472,14 +455,12 @@ function Ticket() {
           </p>
         </div>
 
-        {/* Perforation, with the two half-circle notches cut into the edges */}
         <div aria-hidden className="relative md:w-0">
           <span className="block h-0 border-t-2 border-dashed border-border-strong md:h-full md:border-l-2 md:border-t-0" />
           <span className="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-background md:-left-4 md:-top-4" />
           <span className="absolute -bottom-4 -right-4 h-8 w-8 rounded-full bg-background md:-bottom-4 md:-left-4 md:right-auto" />
         </div>
 
-        {/* Stub */}
         <div className="flex items-center justify-between gap-6 bg-background/60 p-7 md:w-52 md:flex-col md:justify-center md:p-6">
           <p className="font-display text-xl font-extrabold uppercase leading-tight tracking-wide md:text-center">
             Admit one
@@ -496,8 +477,6 @@ function Ticket() {
     </section>
   );
 }
-
-/* ---------------------------------------------------------------- footer */
 
 function Footer() {
   return (

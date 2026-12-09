@@ -58,16 +58,11 @@ export const explainApi = {
     apiClient.get<SharedConversationResponse>(`/shared/${encodeURIComponent(token)}`),
 };
 
-/** Events the streaming endpoint emits, in the order they arrive. */
 /** What kind of message the server decided this is. */
 export type AskIntent = 'smalltalk' | 'general' | 'overview' | 'code';
 
 export interface AskStreamHandlers {
-  /**
-   * The thread this answer is being written into, for a new conversation.
-   * Arrives before the answer, so a stop or a dropped connection still leaves
-   * the reader somewhere they can find what was saved.
-   */
+  /** The thread this answer is being written into, for a new conversation. */
   onConversation: (conversationId: string) => void;
   /** Fired before any slow work, so the UI can describe it honestly. */
   onStart: (intent: AskIntent) => void;
@@ -81,13 +76,7 @@ export interface AskStreamHandlers {
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-/**
- * Asks a question over Server-Sent Events, surfacing the answer as it is
- * written. Resolves with the same payload the non-streaming endpoint returns,
- * so callers update their cache identically.
- *
- * Hand-rolled rather than using EventSource, which cannot send a POST body.
- */
+/** Asks a question over Server-Sent Events, surfacing the answer as it is written. */
 export async function askStream(
   repoId: string,
   body: { conversationId?: string; question: string },
@@ -103,7 +92,6 @@ export async function askStream(
   });
 
   if (!res.ok || !res.body) {
-    // Errors before the stream opens come back as ordinary JSON.
     const message = await res
       .json()
       .then((d: { error?: { message?: string } }) => d.error?.message)
@@ -117,7 +105,6 @@ export async function askStream(
   let done: AskResponse | null = null;
   let failure: string | null = null;
 
-  // SSE frames are separated by a blank line and can split across chunks.
   for (;;) {
     const { value, done: finished } = await reader.read();
     if (finished) break;

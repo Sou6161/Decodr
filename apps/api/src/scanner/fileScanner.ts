@@ -21,14 +21,9 @@ export interface ScanResult {
   totalLines: number;
 }
 
-/**
- * Uploads often wrap the project in a single top-level folder. Unwrap nested
- * single-folder layers so repo-relative paths start at the real project root
- * (e.g. "src/App.tsx" rather than "my-app/src/App.tsx").
- */
+/** Uploads often wrap the project in a single top-level folder. */
 async function detectProjectRoot(extractedDir: string): Promise<string> {
   let current = extractedDir;
-  // Bound the loop to avoid pathological archives.
   for (let depth = 0; depth < 8; depth += 1) {
     const entries = await readdir(current, { withFileTypes: true });
     const visible = entries.filter(
@@ -48,10 +43,7 @@ async function detectProjectRoot(extractedDir: string): Promise<string> {
   return current;
 }
 
-/**
- * Same rule git uses: a NUL in the first 8000 characters means the file is
- * binary (a misnamed asset, a compiled blob), not source worth mapping.
- */
+/** Same rule git uses: a NUL in the first 8000 characters means the file is binary (a misnamed asset, a compiled blob), not source worth mapping. */
 export function looksBinary(content: string): boolean {
   return content.slice(0, 8000).includes('\u0000');
 }
@@ -62,10 +54,7 @@ function countLines(content: string): number {
   return content.replace(/\n+$/, '').split('\n').length;
 }
 
-/**
- * Scans the extracted repository for source files, returning their
- * repo-relative paths, sizes, and line counts.
- */
+/** Scans the uploaded project for source files, returning their repo-relative paths, sizes, and line counts. */
 export async function scanRepository(extractedDir: string): Promise<ScanResult> {
   const projectRoot = await detectProjectRoot(extractedDir);
   const files: ScannedFile[] = [];

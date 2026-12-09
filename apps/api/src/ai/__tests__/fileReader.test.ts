@@ -69,8 +69,6 @@ describe('read budget accounting', () => {
       { path: 'small.ts', content: 'y'.repeat(10) },
     ]);
     const r = await runReadFiles('repo', '{"paths":["big.ts","small.ts"]}', new Set(), 50_000);
-    // The large file is truncated to the budget, and the caller can see which
-    // paths actually made it in.
     expect(r.paths).toContain('big.ts');
     expect(r.text).toContain('truncated');
   });
@@ -85,10 +83,6 @@ describe('read budget accounting', () => {
 
 describe('runReadFiles concurrency', () => {
   it('does not serve the same file twice when a round reads in parallel', async () => {
-    // A round's tool calls run concurrently against one shared `seen` set. If a
-    // path is only marked as read after the fetch, both calls read it: the
-    // source lands in the prompt twice and the reader is told two files were
-    // opened. Reserving before the first await is what prevents that.
     findByPaths.mockResolvedValue([{ path: 'src/App.tsx', content: 'export const App = 1;' }]);
     const seen = new Set<string>();
     const args = JSON.stringify({ paths: ['src/App.tsx'] });

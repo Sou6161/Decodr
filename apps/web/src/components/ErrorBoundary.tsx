@@ -8,11 +8,7 @@ interface State {
   error: Error | null;
 }
 
-/**
- * Catches render-time crashes so a bug shows a recoverable screen instead of a
- * blank white page. Errors during rendering are not catchable by hooks, so this
- * has to be a class component.
- */
+/** Catches render-time crashes so a bug shows a recoverable screen instead of a blank white page. */
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = { error: null };
 
@@ -21,7 +17,6 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
-    // Kept in the console so the stack is available when debugging a report.
     console.error('Render error:', error, info.componentStack);
   }
 

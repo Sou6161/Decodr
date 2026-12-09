@@ -62,8 +62,6 @@ export const repositoryController = {
       throw AppError.badRequest('No source files were uploaded.');
     }
 
-    // A rejected upload must not leave its files in the temp directory —
-    // that is where the stranded uploads on disk came from.
     const reject = async (message: string): Promise<never> => {
       await Promise.all(files.map((f) => removeFile(f.path).catch(() => undefined)));
       throw AppError.badRequest(message);
@@ -93,8 +91,6 @@ export const repositoryController = {
     res.status(202).json(body);
   },
 
-  // ── Endpoints completed in later phases ────────────────────────────────
-  // Registered now so the API contract is explicit and stable.
 
   async graph(req: Request, res: Response): Promise<void> {
     const id = requireId(req);

@@ -4,14 +4,7 @@ import ts from 'typescript';
 /** Extensions tried when resolving an extensionless import specifier. */
 const RESOLVE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs'];
 
-/**
- * What a written `.js`-family extension can stand for in a TypeScript project.
- *
- * Under `module: NodeNext` an import of `./x.js` is how you name `./x.ts` —
- * the specifier carries the extension the file will have AFTER compilation.
- * Matching it literally left every such import unresolved, so a project in
- * that style (Decodr's own API among them) produced no cross-file edges.
- */
+/** What a written `.js`-family extension can stand for in a TypeScript project. */
 const COMPILED_TO_SOURCE: Record<string, string[]> = {
   '.js': ['.ts', '.tsx'],
   '.jsx': ['.tsx'],
@@ -41,10 +34,7 @@ export function isRelativeSpecifier(specifier: string): boolean {
   return specifier.startsWith('.');
 }
 
-/**
- * Finds a real file for a repo-relative target: the exact path, a `.js` written
- * for a `.ts` source, an inferred extension, or an `index.*` inside a folder.
- */
+/** Finds the real file for a target: exact path, inferred extension, `.js` for `.ts`, or a folder's `index.*`. */
 function tryFile(target: string, knownFiles: ReadonlySet<string>): string | null {
   const normalized = path.posix.normalize(target).replace(/^\.\//, '');
   if (knownFiles.has(normalized)) return normalized;
@@ -89,16 +79,12 @@ function resolveAlias(
   knownFiles: ReadonlySet<string>,
   aliases: readonly AliasConfig[],
 ): string | null {
-  // Nearest config first: in a monorepo each app has its own `@/`.
   const applicable = aliases
     .filter((a) => contains(a.configDir, fromPath))
     .sort((a, b) => b.configDir.length - a.configDir.length);
 
   for (const config of applicable) {
-    // TypeScript resolves `paths` targets against baseUrl, or against the
-    // declaring config's directory when no baseUrl is set (TS 4.1+).
     const root = config.pathsRoot;
-    // An exact pattern wins, then the longest prefix before `*`, as in the compiler.
     const prefixLength = (p: string) => (p.includes('*') ? p.indexOf('*') : Infinity);
     const patterns = [...config.paths].sort(
       (a, b) => prefixLength(b.pattern) - prefixLength(a.pattern),
@@ -117,9 +103,6 @@ function resolveAlias(
     }
   }
 
-  // No config describes it, but `@/x` and `~/x` meaning `src/x` is close to
-  // universal (Vite, Next and CRA templates all ship it). Only those two
-  // prefixes are guessed at — a bare `components/x` could be an npm package.
   const conventional = /^[@~]\/(.+)$/.exec(specifier);
   if (conventional) {
     const segments = fromPath.split('/').slice(0, -1);
@@ -132,13 +115,7 @@ function resolveAlias(
   return null;
 }
 
-/**
- * Resolves an import specifier to a repo-relative file path within the known
- * file set, mirroring TypeScript's own resolution: relative paths, extension
- * inference, `index.*` files, `.js` specifiers naming `.ts` sources, and the
- * project's tsconfig/jsconfig `paths` and `baseUrl`. Returns null for external
- * packages or unresolvable paths.
- */
+/** Resolves an import specifier to a repo file the way TypeScript does, including tsconfig `paths` and `baseUrl`. */
 export function resolveModule(
   fromPath: string,
   specifier: string,
@@ -160,14 +137,7 @@ interface RawCompilerOptions {
   paths?: unknown;
 }
 
-/**
- * Reads the alias settings out of every tsconfig/jsconfig in the project.
- *
- * Parsed with the compiler's own JSON reader because these files allow
- * comments and trailing commas, which `JSON.parse` rejects. `extends` is
- * followed when it points at another config in the upload, so a Vite app whose
- * `paths` live in `tsconfig.app.json` or a shared base config still resolves.
- */
+/** Reads the alias settings out of every tsconfig/jsconfig in the project. */
 export function readAliasConfigs(configs: Map<string, string>): AliasConfig[] {
   const raw = new Map<string, { options: RawCompilerOptions; extends: string[] }>();
   for (const [filePath, text] of configs) {
@@ -212,8 +182,6 @@ export function readAliasConfigs(configs: Map<string, string>): AliasConfig[] {
     const opts = effective(filePath, new Set());
     if (!opts.baseUrl && !opts.paths) continue;
 
-    // baseUrl and paths are relative to the config that declared them, which
-    // after `extends` is not necessarily this one.
     const baseUrl = opts.baseUrl
       ? path.posix.normalize(path.posix.join(path.posix.dirname(opts.baseUrl.from), opts.baseUrl.value)).replace(/^\.$/, '')
       : null;
@@ -228,7 +196,6 @@ export function readAliasConfigs(configs: Map<string, string>): AliasConfig[] {
     result.push({
       configDir: path.posix.dirname(filePath).replace(/^\.$/, ''),
       baseUrl,
-      // Without a baseUrl, paths resolve from the config that declared them.
       pathsRoot: baseUrl ?? pathsDir,
       paths,
     });

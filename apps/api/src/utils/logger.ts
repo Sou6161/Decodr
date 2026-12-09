@@ -13,7 +13,6 @@ const RESET = '\x1b[0m';
 function emit(level: Level, message: string, meta?: unknown): void {
   const timestamp = new Date().toISOString();
   if (isProd) {
-    // Structured JSON in production for log aggregators.
     console[level === 'debug' ? 'log' : level](
       JSON.stringify({ timestamp, level, message, meta }),
     );

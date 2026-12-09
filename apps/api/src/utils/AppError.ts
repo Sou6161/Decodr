@@ -1,9 +1,6 @@
 import type { ApiError } from '@decodr/types';
 
-/**
- * Application-level error carrying an HTTP status, a stable machine code, and a
- * user-safe message. The error middleware translates this into an ApiError body.
- */
+/** Application-level error carrying an HTTP status, a stable machine code, and a user-safe message. */
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;

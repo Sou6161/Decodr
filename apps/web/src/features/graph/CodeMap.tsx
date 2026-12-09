@@ -3,31 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { RepositoryGraph } from '@decodr/types';
 import { useRepositoryEntities } from './hooks';
 
-/**
- * Where the code is, and what the rest of it leans on.
- *
- * Replaces four lists of names with one chart, because the question a newcomer
- * has — "what is big, and what is load-bearing?" — is two magnitudes, and two
- * magnitudes read faster as length and colour than as four tables of numbers.
- *
- *   bar length  = lines of code
- *   bar colour  = how many other components import it
- *
- * A long pale bar is a large component nothing depends on, usually a screen
- * that has grown too far. A short bright bar is a small shared primitive. A long
- * bright bar is the code to be careful with.
- */
-
-/**
- * One hue per chart, not a ramp.
- *
- * Colouring bars by a second measure was the first attempt, but in a
- * route-based app every large file is a screen and screens are imported by
- * nothing — so the colour channel carried no variation and the chart only
- * looked encoded. Two single-hue charts say the same thing honestly.
- *
- * Both are the theme's route blue and orange, and read clearly on the light surface.
- */
+/** One hue per chart, not a ramp. */
 const SIZE_HUE = '#2f6fde';
 const SHARED_HUE = '#f26a1b';
 
@@ -209,7 +185,6 @@ function Chart({
                   </span>
                 </div>
 
-                {/* Thin mark, rounded end, anchored to the baseline. */}
                 <div className="mt-1 h-2 w-full rounded-sm bg-surface-raised/60">
                   <div
                     className="h-2 rounded-sm transition-[filter] group-hover:brightness-125"

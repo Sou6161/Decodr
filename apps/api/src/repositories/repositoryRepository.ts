@@ -9,24 +9,13 @@ const IN_PROGRESS: RepositoryStatus[] = [
   RepositoryStatus.ANALYZING,
 ];
 
-/**
- * Data-access layer for repositories. Encapsulates all Prisma queries so
- * services stay persistence-agnostic.
- */
+/** Data-access layer for repositories. */
 export const repositoryRepository = {
   create(data: Prisma.RepositoryCreateInput): Promise<RepositoryModel> {
     return prisma.repository.create({ data });
   },
 
-  /**
-   * Creates a project only if the owner has fewer than `limit`, atomically.
-   *
-   * Counting and then creating as two statements let two uploads sent at the
-   * same moment both see 9 and both insert. A transaction-scoped advisory lock
-   * on the owner token serialises a single visitor's creates — other visitors
-   * take different locks and are never blocked — and is released on commit.
-   * Returns null when the owner is already at the limit.
-   */
+  /** Creates a project only if the owner has fewer than `limit`, atomically. */
   createUnderLimit(
     data: Prisma.RepositoryCreateInput & { ownerToken: string },
     limit: number,
@@ -69,12 +58,7 @@ export const repositoryRepository = {
     return new Set(rows.map((r) => r.id));
   },
 
-  /**
-   * Marks as FAILED every project still "in progress" that has not moved since
-   * `cutoff`. Each pipeline stage bumps `updatedAt`, so a project idle that long
-   * is one whose worker died — a restart or a deploy mid-analysis — and would
-   * otherwise show a spinner forever.
-   */
+  /** Marks as FAILED every project still "in progress" that has not moved since `cutoff`. */
   async failStale(cutoff: Date, message: string): Promise<number> {
     const { count } = await prisma.repository.updateMany({
       where: { status: { in: IN_PROGRESS }, updatedAt: { lt: cutoff } },

@@ -60,7 +60,6 @@ export const repositoryService = {
   async remove(id: string): Promise<void> {
     await this.getById(id); // 404 if missing
     await repositoryRepository.delete(id);
-    // Extraction lives at storageRoot/{id}; remove the whole tree.
     await removeDir(path.join(storageRoot, id)).catch((err) =>
       logger.warn(`Failed to remove storage for ${id}`, err),
     );

@@ -1,12 +1,7 @@
 import type { ConversationWithMessages } from '@decodr/types';
 import { MessageRole } from '@decodr/types';
 
-/**
- * Turns a conversation into a markdown document and downloads it.
- *
- * An explanation is usually worth passing to a teammate, and copying each answer
- * by hand loses the questions that framed them.
- */
+/** Turns a conversation into a markdown document and downloads it. */
 export function exportConversation(
   conversation: ConversationWithMessages,
   projectName: string,
@@ -38,7 +33,6 @@ export function exportConversation(
   a.href = url;
   a.download = `${slug(projectName)}-${slug(conversation.title)}.md`;
   a.click();
-  // Revoking immediately can cancel the download in some browsers.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

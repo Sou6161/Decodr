@@ -32,10 +32,7 @@ const WORKSPACE_NAV: NavItem[] = [
   { to: '/upload', label: 'Upload', icon: UploadIcon },
 ];
 
-/**
- * Nav links drawn as stops on a line: a rail runs down the group and each link
- * has a station dot that fills in teal when it's the current page.
- */
+/** Nav links drawn as stops on a line: a rail runs down the group and each link has a station dot that fills in teal when it's the current page. */
 function StationLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   return (
     <NavLink
@@ -85,8 +82,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col p-4">
-      {/* The brand mark is the way back out to the landing page — "Projects" below
-          already covers /app, so the logo doesn't need to duplicate it. */}
       <Link
         to="/"
         onClick={onNavigate}
@@ -133,8 +128,6 @@ function RepoSection({ repoId, onNavigate }: { repoId: string; onNavigate?: () =
   const [draftTitle, setDraftTitle] = useState('');
   const [query, setQuery] = useState('');
 
-  // Titles come from the first question, so a thread's real subject is often
-  // only findable by searching them.
   const visible = query.trim()
     ? conversations.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()))
     : conversations;

@@ -19,7 +19,6 @@ describe('worthRetryingElsewhere', () => {
   });
 
   it('retries a model the gateway does not recognise', () => {
-    // Returned as a 400, but the next model in the chain does not share it.
     expect(
       worthRetryingElsewhere(400, new Error('nonexistent/broken-model:free is not a valid model ID')),
     ).toBe(true);
@@ -27,7 +26,6 @@ describe('worthRetryingElsewhere', () => {
   });
 
   it('does not retry what is wrong everywhere', () => {
-    // A bad key or malformed request fails identically on every model.
     expect(worthRetryingElsewhere(401, new Error('bad key'))).toBe(false);
     expect(worthRetryingElsewhere(403, new Error('forbidden'))).toBe(false);
     expect(worthRetryingElsewhere(400, new Error('messages: invalid role'))).toBe(false);
@@ -42,9 +40,6 @@ describe('worthRetryingElsewhere', () => {
 
 describe('stopping an answer', () => {
   it('recognises the SDK’s own abort error, whose name is not "AbortError"', () => {
-    // The original test above hand-built an error named AbortError, which the
-    // SDK never actually throws. Its APIUserAbortError is named plain "Error",
-    // so a real Stop was being classified as a network failure and retried.
     const real = new APIUserAbortError();
     expect(real.name).not.toBe('AbortError');
     expect(isAbort(real)).toBe(true);
@@ -61,8 +56,6 @@ describe('stopping an answer', () => {
   it('rejects a stream the SDK ended quietly after an abort, without falling back', async () => {
     const controller = new AbortController();
     const create = vi.fn(async () => ({
-      // Exactly what the SDK does: yield what arrived, then on abort simply END
-      // the iteration rather than throwing.
       async *[Symbol.asyncIterator]() {
         yield { model: 'primary', choices: [{ delta: { content: 'The Counter keeps' } }] };
         controller.abort();
@@ -79,7 +72,6 @@ describe('stopping an answer', () => {
       .then(() => 'resolved', (err: unknown) => err);
 
     const err = await outcome;
-    // Resolving here is the bug: the fragment was saved as a finished answer.
     expect(err).not.toBe('resolved');
     expect(isAbort(err)).toBe(true);
     expect(deltas).toEqual(['The Counter keeps']);
@@ -101,7 +93,6 @@ describe('stopping an answer', () => {
 
 describe('the model chain', () => {
   it('always ends with the last-resort router on OpenRouter, even with no fallbacks configured', () => {
-    // The production failure: AI_FALLBACK_MODELS unset, chain one paid model long.
     expect(buildModelChain('openai/gpt-4o-mini', '', 'https://openrouter.ai/api/v1')).toEqual([
       'openai/gpt-4o-mini',
       LAST_RESORT_MODEL,
@@ -147,7 +138,6 @@ describe('falling back between models', () => {
 
     expect(result.text).toBe('answer from free-a');
     expect(calls.map((c) => c.model)).toEqual(['paid', 'free-a']);
-    // Same history, same files, same question — not a thinner retry.
     expect(calls[1]!.messages).toEqual(calls[0]!.messages);
   });
 
@@ -158,7 +148,6 @@ describe('falling back between models', () => {
 
     await provider.complete({ messages: [{ role: 'user', content: 'two' }] });
 
-    // One round trip, straight to the model that works.
     expect(calls.map((c) => c.model)).toEqual(['free-a']);
   });
 
@@ -167,7 +156,6 @@ describe('falling back between models', () => {
     await provider.complete({ messages: [{ role: 'user', content: 'q' }] }).catch(() => undefined);
     calls.length = 0;
 
-    // Every model is now cooling down. A cooldown reorders; it never skips.
     await provider.complete({ messages: [{ role: 'user', content: 'q' }] }).catch(() => undefined);
     expect(calls.map((c) => c.model).sort()).toEqual(['free-a', 'free-b', 'paid']);
   });
@@ -177,7 +165,6 @@ describe('falling back between models', () => {
     const { provider, calls } = chainProvider((m) => m === 'paid' && paidBroke);
     await provider.complete({ messages: [{ role: 'user', content: 'q' }] });
     paidBroke = false;
-    // Force the cooldown to have expired.
     (provider as unknown as { coolingUntil: Map<string, number> }).coolingUntil.set('paid', 0);
     calls.length = 0;
 
@@ -188,7 +175,6 @@ describe('falling back between models', () => {
 
 describe('overlapping calls', () => {
   it('does not let a call that started before a failure clear that failure', async () => {
-    // A nearly-broke model: small requests still go through, large ones get 402.
     const order: string[] = [];
     let releaseSmall!: () => void;
     const smallInFlight = new Promise<void>((r) => (releaseSmall = r));
@@ -203,16 +189,12 @@ describe('overlapping calls', () => {
     const provider = new OpenAIProvider({ apiKey: 'k', model: 'paid', fallbacks: ['free'] });
     (provider as unknown as { client: unknown }).client = { chat: { completions: { create } } };
 
-    // 1. A small background call starts on the paid model (nothing is cooling yet).
     const small = provider.complete({ messages: [{ role: 'user', content: 'follow-ups' }], maxTokens: 600 });
-    // 2. A large answer fails on it and sets the cooldown.
     await provider.complete({ messages: [{ role: 'user', content: 'answer' }], maxTokens: 4000 });
-    // 3. The small call now finishes successfully — AFTER the failure.
     releaseSmall();
     await small;
     order.length = 0;
 
-    // 4. The next large answer must go straight to the free model.
     await provider.complete({ messages: [{ role: 'user', content: 'next answer' }], maxTokens: 4000 });
     expect(order).toEqual(['free:4000']);
   });
@@ -266,8 +248,6 @@ describe('the daily free-model quota', () => {
 
     const r = await p.complete({ messages: [{ role: 'user', content: 'q' }] });
 
-    // One free model discovered the quota; the other two were never sent a
-    // request that was certain to fail. The paid model answered.
     expect(tried).toEqual(['a:free', 'paid']);
     expect(r.model).toBe('paid');
   });

@@ -2,11 +2,7 @@ import path from 'node:path';
 import type { ExplanationContext } from '@decodr/types';
 import type { ChatMessage } from './types.js';
 
-/**
- * The persona. The goal is an explanation that reads like a seasoned engineer
- * walking a teammate through the code — human, direct, opinionated where it
- * matters — not a generic AI assistant.
- */
+/** The persona. */
 const SYSTEM_PROMPT = `You are a senior engineer helping a teammate with a React + TypeScript codebase they have uploaded. You are in a chat with them.
 
 FIRST, read what they actually sent and respond to THAT:
@@ -119,11 +115,7 @@ function fence(filePath: string): string {
 }
 
 
-/**
- * Persona for messages that are not questions about specific code. The
- * code-explanation prompt insists on file walkthroughs and snippets, which is
- * exactly wrong when someone just says hello.
- */
+/** Persona for messages that are not questions about specific code. */
 export const CHAT_SYSTEM_PROMPT = `You are Decodr, an assistant that helps a developer understand a React/TypeScript codebase they have uploaded.
 
 You are talking to them in a chat. Reply like a helpful colleague would: warm, brief, and concrete. Two or three sentences is usually plenty.
@@ -174,11 +166,6 @@ export interface RepositoryFacts {
   areas: string[];
 }
 
-/**
- * Tells the model how to treat the map. Without this it tends either to ignore
- * the map or to describe files it has only seen a one-line summary of as though
- * it had read them.
- */
 /** Shown when retrieval could not tell what the question was about. */
 const GUESSED_NOTE =
   'NOTE: nothing in this question matched a component or file by name, so the files attached below were NOT selected for it — they are just the project\'s most-imported components. Do not explain them as if they answered the question. ' +
@@ -193,21 +180,11 @@ const MAP_NOTE =
   'Never describe or quote the contents of a file you have not actually read — open it instead.';
 
 
-/**
- * Keeps an instruction about *how* to answer alive across turns.
- *
- * Without this, "explain it like an interview answer" or "keep it short" held
- * for exactly one reply and then the default shape came back, which reads as
- * the assistant forgetting what it was told two messages ago.
- */
+/** Keeps an instruction about *how* to answer alive across turns. */
 const STYLE_MEMORY_NOTE =
   'If they have told you HOW they want answers in this conversation — shorter, simpler, like an interview answer, no code, more code, a particular format — that instruction still stands. Keep following it until they change it, and let it override the default shape below.';
 
-/**
- * Shown when the reader named files with `@`. Without it the model treats a
- * mentioned file as just another attachment and may still answer about whichever
- * one it finds most interesting.
- */
+/** Shown when the reader named files with `@`. */
 function mentionNote(paths: string[]): string {
   return (
     `The reader explicitly named ${paths.length === 1 ? 'this file' : 'these files'}: ${paths.join(', ')}. ` +
@@ -217,13 +194,7 @@ function mentionNote(paths: string[]): string {
   );
 }
 
-/**
- * Shown when the message looks like a pasted error rather than a question.
- *
- * People paste a stack trace with no question attached and expect the obvious
- * thing: tell me what broke and how to fix it. Answering an error paste with a
- * general architecture walkthrough is useless.
- */
+/** Shown when the message looks like a pasted error rather than a question. */
 const ERROR_NOTE =
   'This message is a pasted error or stack trace. They want it diagnosed, not explained in general. ' +
   'Lead with the most likely cause in one or two sentences, pointing at the specific line or call that produces it. ' +
@@ -231,13 +202,7 @@ const ERROR_NOTE =
   'Any files the trace names are attached below; open anything else you need to confirm the cause rather than guessing between possibilities. ' +
   'If the trace genuinely does not identify the cause, say which file or which value you would need to see.';
 
-/**
- * Other threads the reader has open on this project.
- *
- * Titles only, and only so the model can say "we went through the upload flow
- * in another thread" instead of starting from zero. Replaying those
- * conversations would be noise and cost; knowing they exist is nearly free.
- */
+/** Other threads the reader has open on this project. */
 function relatedThreadsNote(titles: string[]): string {
   return (
     `They have also asked about this project in other chats: ${titles.join('; ')}. ` +
@@ -249,12 +214,7 @@ function relatedThreadsNote(titles: string[]): string {
 const FOLLOWUP_NOTE =
   'This is a follow-up in an ongoing conversation — the earlier turns are above. Resolve pronouns and shorthand ("it", "that function", "why?") against what was already discussed, and do not re-explain ground you already covered; build on it. The files attached below are freshly selected for THIS question, so they may differ from the earlier ones.';
 
-/**
- * Replaces the old Quick/Detailed toggle. A reader should not have to predict
- * how much explanation they need before they ask; the question itself already
- * says. "Where is the router set up?" wants a line, "walk me through auth"
- * wants a walkthrough, and the same person asks both in one thread.
- */
+/** Replaces the old Quick/Detailed toggle. */
 const LENGTH_NOTE =
   'LENGTH: let the question decide, and answer at the depth it actually asks for. ' +
   'A narrow factual question ("where is X", "what does this prop do", "which file holds Y") gets a direct answer in a sentence or two and then stops — no preamble, no background, no secondary flows, no closing summary. ' +
@@ -270,27 +230,11 @@ export interface HistoryTurn {
   content: string;
 }
 
-/** How much earlier conversation to replay verbatim, and how much of each answer. */
-/**
- * How much of the thread is replayed verbatim.
- *
- * Raised from 8 once code blocks were being stripped from replayed answers:
- * 12 turns now costs about what 8 did before (~2k tokens, under a fifth of the
- * Quick budget), and a conversation stays coherent noticeably longer. Older
- * turns are not lost — they fold into the rolling summary.
- */
+/** How much of the thread is replayed verbatim. */
 export const MAX_HISTORY_TURNS = 12;
 const MAX_HISTORY_ANSWER_CHARS = 1200;
 
-/**
- * Strips fenced code blocks out of a past answer.
- *
- * This is the single biggest token saving available, and it costs nothing in
- * quality: a detailed answer is mostly code snippets, but those snippets were
- * quoted from files that are re-attached in full on every turn. Replaying them
- * pays twice for the same bytes. The prose — the reasoning, the conclusions,
- * the "why" — is what a follow-up actually refers back to, and it's kept.
- */
+/** Strips fenced code blocks out of a past answer. */
 function stripCodeBlocks(content: string): string {
   return content
     .replace(/```[\s\S]*?```/g, '`[code omitted — the file is attached below]`')
@@ -298,10 +242,7 @@ function stripCodeBlocks(content: string): string {
     .trim();
 }
 
-/**
- * Trims history to fit the budget: code out, then clip what's left. Questions
- * are kept whole — they're short and carry the thread's intent.
- */
+/** Trims history to fit the budget: code out, then clip what's left. */
 function trimHistory(history: HistoryTurn[]): ChatMessage[] {
   return history.slice(-MAX_HISTORY_TURNS).map((turn) => {
     if (turn.role === 'user') return { role: turn.role, content: turn.content };
@@ -315,16 +256,7 @@ function trimHistory(history: HistoryTurn[]): ChatMessage[] {
   });
 }
 
-/**
- * Persona for questions about programming in general rather than about this
- * repository — concepts, comparisons, "how do I", "write me a hook".
- *
- * These used to go down the code path, where the prompt forbids writing any
- * code that is not quoted from an attached file and retrieval had attached
- * whichever files scored highest on the keywords. Asking "what is the
- * difference between useMemo and useCallback" got back a walkthrough of an
- * unrelated component. A developer assistant has to be able to just answer.
- */
+/** Persona for questions about programming in general rather than about this repository — concepts, comparisons, "how do I", "write me a hook". */
 export const GENERAL_SYSTEM_PROMPT = `You are Decodr, a senior engineer talking with a developer in a chat. They have a React/TypeScript project open, but THIS question is a general one — about a concept, a comparison, a how-to, or code they want written.
 
 Answer it properly, the way a good engineer would answer a colleague who asked them at their desk.
@@ -339,11 +271,7 @@ You also have this project's file map and its code tools. Use them when — and 
 
 No AI filler, no "As an AI", no restating the question. Never use em dashes (—); use a comma, a colon, brackets or a new sentence instead. Markdown is fine: short headings when there is real structure, fenced code blocks with a language tag for code, prose everywhere else.`;
 
-/**
- * Builds a general-knowledge reply. The project map and facts ride along so the
- * model can ground the answer, or go and look, if the question turns out to be
- * about their code after all.
- */
+/** Builds a general-knowledge reply. */
 export function buildGeneralMessages(
   facts: RepositoryFacts,
   repoMap: string,
@@ -379,11 +307,7 @@ export function buildGeneralMessages(
   ];
 }
 
-/**
- * Assembles the chat messages: persona + prior turns + focused context + the
- * question. Replaying history is what makes follow-ups ("why?", "show me that
- * part") resolve against what was already said.
- */
+/** Assembles the chat messages: persona + prior turns + focused context + the question. */
 export function buildMessages(
   context: ExplanationContext,
   question: string,
@@ -417,8 +341,6 @@ export function buildMessages(
     mentioned.length > 0 ? mentionNote(mentioned) : '',
     LENGTH_NOTE,
     STYLE_MEMORY_NOTE,
-    // A mention or a trace already says what the question is about, so the
-    // "nothing matched, these are guesses" warning would be a lie.
     context.guessed && mentioned.length === 0 ? GUESSED_NOTE : '',
     context.repoMap,
     MAP_NOTE,
@@ -437,7 +359,6 @@ export function buildMessages(
 
   return [
     { role: 'system', content: SYSTEM_PROMPT },
-    // The summary stands in for turns that have aged out of the verbatim window.
     ...(summary
       ? [
           {

@@ -4,11 +4,7 @@ import { ExportKind } from '@decodr/types';
 import { cn } from '@/utils/cn';
 import type { ComponentFlowNode } from './layout';
 
-/**
- * Custom graph node — a rounded card showing the component name, its file, and
- * its in-degree. Dimmed when a search is active and it doesn't match; ringed
- * when selected.
- */
+/** Custom graph node — a rounded card showing the component name, its file, and its in-degree. */
 function ComponentNodeImpl({ data, selected }: NodeProps<ComponentFlowNode>) {
   const { name, filePath, exportKind, importedByCount, dimmed } = data;
   const fileName = filePath.split('/').pop() ?? filePath;

@@ -4,7 +4,6 @@ import { cn } from '@/utils/cn';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
-// Chunky "pop" buttons: a solid bottom edge that presses down on click.
 const VARIANTS: Record<Variant, string> = {
   primary:
     'bg-primary text-primary-foreground shadow-[0_4px_0_0_var(--color-primary-soft)] hover:brightness-110 active:translate-y-[3px] active:shadow-[0_1px_0_0_var(--color-primary-soft)]',

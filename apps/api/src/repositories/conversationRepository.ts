@@ -57,13 +57,7 @@ export const conversationRepository = {
     return prisma.conversation.updateMany({ where: { id, repositoryId }, data: { shareToken } });
   },
 
-  /**
-   * Looks a conversation up by its share token alone.
-   *
-   * The only path into a conversation that does not go through the owner's
-   * session, so it is deliberately narrow: an exact token match, and the
-   * repository name comes along only to label the page.
-   */
+  /** Looks a conversation up by its share token alone. */
   findByShareToken(shareToken: string) {
     return prisma.conversation.findFirst({
       where: { shareToken },

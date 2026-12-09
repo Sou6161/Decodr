@@ -7,25 +7,16 @@ import { AppError } from '../utils/AppError.js';
 import { removeFile } from '../utils/files.js';
 import { processFolder, type StagedFile } from './repositoryProcessor.js';
 
-/**
- * Most projects a single visitor may keep at once. Without auth this is the only
- * bound on how much one person can store, so it protects both disk and database.
- */
+/** Most projects a single visitor may keep at once. */
 const MAX_PROJECTS_PER_VISITOR = 10;
 
-/**
- * Creates the PENDING project row, or rejects when the visitor is at their
- * limit. The check and the insert are one atomic step (see
- * `repositoryRepository.createUnderLimit`), so parallel uploads cannot slip
- * past the cap.
- */
+/** Creates the PENDING project row, or rejects when the visitor is at their limit. */
 async function createProject(name: string, ownerToken: string): Promise<RepositoryModel> {
   const repo = await repositoryRepository.createUnderLimit(
     {
       name: cleanName(name),
       ownerToken,
       status: RepositoryStatus.Pending,
-      // Replaced with the detected project root once scanning completes.
       storagePath: 'pending',
     },
     MAX_PROJECTS_PER_VISITOR,
@@ -39,10 +30,7 @@ async function createProject(name: string, ownerToken: string): Promise<Reposito
   return repo;
 }
 
-/**
- * Deletes temp files of an upload that will never be processed. A rejected
- * upload used to leave them behind in `_uploads` for good.
- */
+/** Deletes temp files of an upload that will never be processed. */
 async function discard(paths: string[]): Promise<void> {
   await Promise.all(paths.map((p) => removeFile(p).catch(() => undefined)));
 }
@@ -54,10 +42,7 @@ function cleanName(raw: string): string {
 }
 
 export const uploadService = {
-  /**
-   * Persists a repository from a set of already-filtered source files (direct
-   * folder upload) and kicks off processing in the background.
-   */
+  /** Persists a repository from a set of already-filtered source files (direct folder upload) and kicks off processing in the background. */
   async uploadFolderAndProcess(params: {
     name: string;
     files: StagedFile[];

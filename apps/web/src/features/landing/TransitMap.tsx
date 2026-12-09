@@ -2,12 +2,7 @@ import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/utils/cn';
 
-/**
- * A component tree drawn as a metro map — the product's idea in one picture.
- * Each line is a render path through the app, stations are components, and
- * Button is the interchange everything ends up at. Hovering a line (or its
- * legend chip) focuses it; little trains run back and forth on each line.
- */
+/** A component tree drawn as a metro map — the product's idea in one picture. */
 
 interface Station {
   name: string;
@@ -102,7 +97,6 @@ export function TransitMap() {
             onMouseLeave={() => setActive(null)}
             style={{ opacity: dimmed(line.id) ? 0.18 : 1, transition: 'opacity 200ms' }}
           >
-            {/* Wide invisible stroke so the line is easy to hover. */}
             <path d={line.d} fill="none" stroke="transparent" strokeWidth={22} />
             <motion.path
               id={`line-${line.id}`}
@@ -146,7 +140,6 @@ export function TransitMap() {
           </g>
         ))}
 
-        {/* Button: where the Settings and Charts lines meet */}
         <g>
           <rect x={266} y={308} width={68} height={24} rx={12} fill="var(--color-surface)" stroke="var(--color-foreground)" strokeWidth={3.5} />
           <text

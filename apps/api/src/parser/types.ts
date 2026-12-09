@@ -18,12 +18,7 @@ export interface ParsedImport {
   names: ParsedImportName[];
 }
 
-/**
- * A re-export: `export { Button } from './Button'`, `export { default as Card }
- * from './Card'`, or `export * from './ui'`. Barrel files are made of these,
- * and without following them an import through `components/index.ts` led to a
- * file that declares nothing and so produced no edge.
- */
+/** A re-export: `export { Button } from './Button'`, `export { default as Card } from './Card'`, or `export * from './ui'`. */
 export interface ParsedReExport {
   /** Name this file exports it under; '*' for `export * from`. */
   exported: string;
@@ -40,10 +35,7 @@ export interface ParsedComponent {
   isDefaultExport: boolean;
   startLine: number;
   endLine: number;
-  /**
-   * Component tags rendered inside this component's body: `Header`, or
-   * `UI.Button` for a member of a namespace import.
-   */
+  /** Component tags rendered inside this component's body: `Header`, or `UI.Button` for a member of a namespace import. */
   renderedTags: string[];
 }
 

@@ -59,7 +59,6 @@ export function DashboardPage() {
         />
       </motion.div>
 
-      {/* Project structure — the clearest read on how the codebase is organized. */}
       <motion.div variants={fadeUpItem}>
         <Card>
           <CardHeader>

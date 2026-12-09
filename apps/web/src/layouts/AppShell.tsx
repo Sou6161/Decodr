@@ -14,12 +14,10 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
-      {/* Desktop sidebar */}
       <aside className="theme-ink sticky top-0 hidden h-screen lg:block">
         <Sidebar />
       </aside>
 
-      {/* Mobile drawer */}
       <AnimatePresence>
         {mobileNavOpen && (
           <>

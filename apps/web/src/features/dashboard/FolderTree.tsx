@@ -7,10 +7,7 @@ import {
 } from '@/components/icons';
 import { cn } from '@/utils/cn';
 
-/**
- * Collapsible project structure tree. Folders roll up file/component counts and
- * expand on click; the top level is open by default so the shape is visible.
- */
+/** Collapsible project structure tree. */
 export function FolderTree({ nodes }: { nodes: FolderTreeNode[] }) {
   return (
     <div className="max-h-[28rem] overflow-y-auto pr-1">

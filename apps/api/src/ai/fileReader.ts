@@ -1,15 +1,7 @@
 import { fileRepository } from '../repositories/fileRepository.js';
 import type { ToolSpec } from './types.js';
 
-/**
- * Lets the model open files itself, mid-answer.
- *
- * Retrieval picks files up front from keywords, which is fast but guesses. A
- * whole codebase cannot be sent instead — a mid-size project is 150k–600k
- * tokens, past the model's window and expensive on every message. So the model
- * gets the project map plus this tool, and pulls in whatever it turns out to
- * need. It reads only what it opens, but nothing in the repo is out of reach.
- */
+/** Lets the model open files itself, mid-answer. */
 
 export const READ_FILES_TOOL: ToolSpec = {
   name: 'read_files',
@@ -32,14 +24,7 @@ export const READ_FILES_TOOL: ToolSpec = {
 
 /** Most files one call may open, so a single request cannot blow the budget. */
 const MAX_PATHS_PER_CALL = 6;
-/**
- * Per-file truncation for a file the model opens itself.
- *
- * Deliberately larger than retrieval's per-file cap: retrieval attaches a dozen
- * files on a guess, while a file opened by name is one the model decided it
- * needed, and clipping that is how an answer ends up describing the top of a
- * file and inventing the rest.
- */
+/** Per-file truncation for a file the model opens itself. */
 const MAX_CHARS_PER_FILE = 22_000;
 
 export interface ReadResult {
@@ -48,11 +33,7 @@ export interface ReadResult {
   paths: string[];
 }
 
-/**
- * Runs a `read_files` call against the database copy of the source. Reading from
- * the database rather than disk is deliberate: uploads live on an ephemeral
- * filesystem and vanish on redeploy.
- */
+/** Runs a `read_files` call against the database copy of the source. */
 export async function runReadFiles(
   repositoryId: string,
   rawArgs: string,
@@ -73,13 +54,6 @@ export async function runReadFiles(
     return { text: 'Those files were already provided above.', paths: [] };
   }
 
-  // Claim the paths NOW, before the first await.
-  //
-  // A round's tool calls run concurrently, and marking files as read only after
-  // fetching them left a window where two calls asking for the same file both
-  // saw it as unread: the source went into the prompt twice, the budget was
-  // charged twice, and the reader was told two files had been opened. Reserving
-  // synchronously closes the window, since nothing else can run in between.
   for (const path of wanted) alreadyRead.add(path);
 
   const rows = await fileRepository.findByPaths(repositoryId, wanted);
@@ -92,8 +66,6 @@ export async function runReadFiles(
   for (const path of wanted) {
     const content = found.get(path);
     if (content == null) {
-      // Release the claim: nothing was shown, so a later call naming the right
-      // path must not be told it was "already provided above".
       alreadyRead.delete(path);
       blocks.push(`FILE: ${path}\n(not found in this project)`);
       continue;

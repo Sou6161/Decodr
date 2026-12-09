@@ -44,10 +44,7 @@ export function useDeleteRepository() {
   });
 }
 
-/**
- * Polls a repository's processing progress every second until it reaches a
- * terminal status, then stops.
- */
+/** Polls a repository's processing progress every second until it reaches a terminal status, then stops. */
 export function useRepositoryProgress(id: string | undefined, enabled = true) {
   return useQuery({
     queryKey: repositoryKeys.progress(id ?? ''),

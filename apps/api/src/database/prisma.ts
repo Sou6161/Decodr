@@ -1,19 +1,11 @@
 import { PrismaClient, type Prisma } from '@prisma/client';
 
-/**
- * Either the shared client or the client of an open transaction. Repository
- * functions that may run inside `prisma.$transaction` take one of these, so
- * the same query code serves both.
- */
+/** Either the shared client or the client of an open transaction. */
 export type Db = Prisma.TransactionClient;
 import { isProd } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 
-/**
- * Single shared PrismaClient. In development the module may be re-evaluated on
- * hot reload, so we cache the instance on globalThis to avoid exhausting the
- * connection pool.
- */
+/** Single shared PrismaClient. */
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };

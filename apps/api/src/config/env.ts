@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { AIProviderName } from '@decodr/types';
 
-// Load the repo-root .env (two levels up from apps/api) so a single file
-// configures the whole monorepo.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootEnvPath = path.resolve(__dirname, '../../../../.env');
 loadDotenv({ path: rootEnvPath });
@@ -15,15 +13,9 @@ const EnvSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   API_PORT: z.coerce.number().int().positive().default(4000),
-  // Hosting platforms (Render, etc.) inject PORT; prefer it when present.
   PORT: z.coerce.number().int().positive().optional(),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
-  /**
-   * Optional cookie domain, e.g. ".imsrb.in", for when the API is served from
-   * the web app's own site (api.imsrb.in). The session cookie then becomes
-   * first-party (SameSite=Lax), which browsers that block third-party cookies
-   * still accept. Leave unset while the API lives on a different site.
-   */
+  /** Optional cookie domain, e.g. ".imsrb.in", for when the API is served from the web app's own site (api.imsrb.in). */
   COOKIE_DOMAIN: z.string().optional(),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
@@ -34,22 +26,14 @@ const EnvSchema = z.object({
     .nativeEnum(AIProviderName)
     .default(AIProviderName.OpenAI),
   AI_MODEL: z.string().default('gpt-4o-mini'),
-  /**
-   * Models to try, in order, when the primary one fails for a reason another
-   * model could survive — overload, rate limits, exhausted credits. Free pools
-   * are shared and rate-limit without warning, so one model is a single point
-   * of failure.
-   */
+  /** Models to try, in order, when the primary one fails for a reason another model could survive — overload, rate limits, exhausted credits. */
   AI_FALLBACK_MODELS: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
   /** Optional override for OpenAI-compatible gateways (e.g. OpenRouter). */
   OPENAI_BASE_URL: z.string().optional().default(''),
   /** Attribution title sent to gateways like OpenRouter (X-Title header). */
   AI_SITE_NAME: z.string().default('Decodr'),
-  /**
-   * Enable reasoning on OpenRouter (`reasoning: { enabled: true }`). Useful with
-   * the `openrouter/free` router, which routes to reasoning-capable models.
-   */
+  /** Enable reasoning on OpenRouter (`reasoning: { enabled: true }`). */
   AI_REASONING: z
     .string()
     .default('false')
@@ -82,26 +66,10 @@ export const storageRoot = path.isAbsolute(env.STORAGE_DIR)
 
 export const isProd = env.NODE_ENV === 'production';
 
-/**
- * The model of last resort on OpenRouter: its own router over whichever free
- * models are live at that moment.
- *
- * Specific free model ids get withdrawn without notice — the configured fallback
- * `poolside/laguna-s-2.1:free` disappeared, which left the chain one model long
- * without anyone noticing. This id is OpenRouter's, not a model's, so it cannot
- * be withdrawn the same way. Quality varies by whatever it routes to, which is
- * why it goes LAST rather than being the default.
- */
+/** The model of last resort on OpenRouter: its own router over whichever free models are live at that moment. */
 export const LAST_RESORT_MODEL = 'openrouter/free';
 
-/**
- * The primary model, its configured fallbacks, then the last resort.
- *
- * Fallback used to exist only if AI_FALLBACK_MODELS was set. Left unset, the
- * chain was a single paid model, and when its credits ran out every question
- * failed — the exact single point of failure the chain exists to remove. The
- * safety net is now part of the chain whatever the configuration says.
- */
+/** The primary model, its configured fallbacks, then the last resort. */
 export function buildModelChain(primary: string, fallbacksCsv: string, baseURL: string): string[] {
   return [
     primary,
@@ -116,17 +84,10 @@ export const modelChain: string[] = buildModelChain(
   env.OPENAI_BASE_URL,
 );
 
-/**
- * Every origin allowed by CORS. WEB_ORIGIN may list several, comma-separated,
- * so the app can be served from more than one domain.
- */
+/** Every origin allowed by CORS. */
 export const allowedOrigins = env.WEB_ORIGIN.split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
-/**
- * The canonical public origin. Use this wherever a *single* value is required —
- * notably outbound HTTP headers, where a comma-separated list is not a legal
- * header value and makes the request fail before it is sent.
- */
+/** The canonical public origin. */
 export const primaryOrigin = allowedOrigins[0] ?? 'http://localhost:5173';

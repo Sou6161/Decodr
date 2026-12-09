@@ -17,26 +17,16 @@ export interface ContextFile {
   truncated: boolean;
 }
 
-/**
- * The focused context assembled for an explanation. Never the whole repo —
- * only the requested component and its directly related files.
- */
+/** The focused context assembled for an explanation. */
 export interface ExplanationContext {
   /** The component/feature the question is about, if resolved. */
   focusName: string | null;
   files: ContextFile[];
   /** Names of components related to the focus (neighbors in the graph). */
   relatedComponents: string[];
-  /**
-   * A one-line-per-file index of the *whole* project — path, size, what it
-   * declares, and what it imports. Costs a fraction of the source it describes,
-   * so the model knows every file exists even though it only reads a few.
-   */
+  /** A one-line-per-file index of the *whole* project — path, size, what it declares, and what it imports. */
   repoMap: string;
-  /**
-   * True when nothing in the question identified a part of the code and the
-   * files are a guess at the project's centre rather than a match.
-   */
+  /** True when nothing in the question identified a part of the code and the files are a guess at the project's centre rather than a match. */
   guessed: boolean;
 }
 

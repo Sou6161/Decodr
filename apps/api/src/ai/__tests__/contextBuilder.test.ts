@@ -60,7 +60,6 @@ describe('buildExplanationContext', () => {
   });
 
   it('reads source from the database, not the disk', async () => {
-    // storagePath points at a directory that does not exist.
     const c = await buildExplanationContext('r', 'explain the Dashboard', CONTEXT_LIMITS);
     expect(c.files[0]?.content).toContain('export function Dashboard');
   });
@@ -72,7 +71,6 @@ describe('buildExplanationContext', () => {
 
   it('keeps two-letter terms as keywords (regression: "AI" was dropped as noise)', async () => {
     const c = await buildExplanationContext('r', 'which AI is it using', CONTEXT_LIMITS);
-    // With "ai" discarded there were zero keywords and this fell to a generic path.
     expect(c.files.length).toBeGreaterThan(0);
     expect(paths(c)).toContain('package.json');
   });

@@ -14,8 +14,6 @@ describe('isUsableTitle', () => {
   });
 
   it('rejects a title that narrates the message', () => {
-    // This is the shape that reached the sidebar: the model reported what
-    // happened instead of naming the topic.
     for (const t of [
       'The user said "hi man"',
       'User asks about routing',

@@ -18,7 +18,7 @@ logs/
 *.log
 npm-debug.log*
 
-# Runtime data — extracted repositories & uploads
+# Runtime data — uploaded projects
 apps/api/storage/
 apps/api/uploads/
 
@@ -42,3 +42,7 @@ docs/decodr-from-zero.md
 docs/decodr-revision.md
 docs/Decodr-Interview-Handbook.pdf
 docs/Decodr-Revision-Book.pdf
+docs/decodr-general-questions.md
+docs/Decodr-General-Questions.pdf
+docs/decodr-file-guide.md
+docs/Decodr-File-Guide.pdf

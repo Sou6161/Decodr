@@ -11,10 +11,7 @@ export const messageRepository = {
     return prisma.message.update({ where: { id }, data: { followUps } });
   },
 
-  /**
-   * Records a rating. Scoped by conversation so a message id from another
-   * session cannot be rated through a repository the caller does own.
-   */
+  /** Records a rating. */
   async setFeedback(
     id: string,
     conversationId: string,
@@ -33,13 +30,7 @@ export const messageRepository = {
     return prisma.message.findFirst({ where: { id, conversationId } });
   },
 
-  /**
-   * Deletes a message and everything after it in its conversation.
-   *
-   * This is what editing a question does: the thread rewinds to just before it
-   * so the new wording replaces the old turn instead of being appended below a
-   * near-identical one.
-   */
+  /** Deletes a message and everything after it in its conversation. */
   async deleteFrom(conversationId: string, createdAt: Date): Promise<number> {
     const { count } = await prisma.message.deleteMany({
       where: { conversationId, createdAt: { gte: createdAt } },

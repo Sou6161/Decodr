@@ -1,8 +1,4 @@
-/**
- * Client-side collection of a project's source files from a folder picker or a
- * drag-and-drop. Directories like node_modules/.git/build are skipped and only
- * source files are kept — so nothing heavy ever leaves the browser.
- */
+/** Client-side collection of a project's source files from a folder picker or a drag-and-drop. */
 
 export interface PickedFile {
   file: File;
@@ -20,20 +16,11 @@ const IGNORED_DIRS = new Set([
   'node_modules', '.git', '.svn', '.hg', 'dist', 'build', 'out', '.next', '.nuxt',
   '.turbo', '.cache', 'coverage', '.vercel', '.idea', '.vscode', '__pycache__',
   '.expo', 'android', 'ios', '.gradle', 'Pods', '.dart_tool',
-  // Decodr's own runtime dirs (so analyzing Decodr doesn't scan uploaded repos).
   'storage', '_uploads',
 ]);
 
 const SOURCE_EXT = /\.(tsx?|jsx?|mjs|cjs)$/i;
-/**
- * Manifests answer "what does this project use?" — dependencies, scripts, env
- * keys. Only the `.example` env variants, never a real `.env`, so nobody's
- * secrets leave the browser. tsconfig/jsconfig files ride along so the server
- * can resolve `@/…` path aliases.
- *
- * Must match the server's upload filter exactly: the server pairs files with
- * this manifest by index, so a file it rejects makes the whole upload fail.
- */
+/** Manifests answer "what does this project use?" — dependencies, scripts, env keys. */
 const MANIFEST_RE =
   /(^|\/)(package\.json|\.env\.example|\.env\.sample|tsconfig(\.[\w-]+)?\.json|jsconfig\.json)$/i;
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // skip minified/generated blobs
@@ -43,11 +30,7 @@ function hasIgnoredSegment(path: string): boolean {
   return path.split('/').some((seg) => IGNORED_DIRS.has(seg));
 }
 
-/**
- * True if this path is worth uploading. Checked against the path alone so a file
- * can be rejected before a `File` object is ever created for it — in a real
- * project the overwhelming majority of entries are dependencies we discard.
- */
+/** True if this path is worth uploading. */
 export function isWantedPath(path: string): boolean {
   return (SOURCE_EXT.test(path) || MANIFEST_RE.test(path)) && !hasIgnoredSegment(path);
 }
@@ -70,14 +53,7 @@ export function rootName(files: PickedFile[]): string {
   return first && first.length > 0 ? first : 'project';
 }
 
-/**
- * Collects files chosen via an <input webkitdirectory> picker.
- *
- * Filters in a single pass instead of building an array of every entry and
- * filtering afterwards: a folder with dependencies installed can contain a
- * hundred thousand files, and allocating an object per entry before throwing
- * 99% of them away is what made large projects feel frozen.
- */
+/** Collects files chosen via an <input webkitdirectory> picker. */
 export function collectFromInput(fileList: FileList): PickedFile[] {
   const out: PickedFile[] = [];
   for (let i = 0; i < fileList.length; i += 1) {
@@ -91,8 +67,6 @@ export function collectFromInput(fileList: FileList): PickedFile[] {
   }
   return out;
 }
-
-// ── Drag-and-drop directory traversal (webkitGetAsEntry) ───────────────────
 
 interface FsReader {
   readEntries: (cb: (e: FsEntry[]) => void, err: (e: unknown) => void) => void;
@@ -124,8 +98,6 @@ function readAllEntries(reader: FsReader): Promise<FsEntry[]> {
 async function walkEntry(entry: FsEntry, prefix: string, out: PickedFile[]): Promise<void> {
   if (entry.isFile && entry.file) {
     const path = prefix + entry.name;
-    // Reject on the path first — resolving the File object is the expensive
-    // part, and almost every entry in a real project is one we do not want.
     if (!isWantedPath(path)) return;
     const file = await new Promise<File>((res, rej) => entry.file!(res, rej));
     out.push({ file, path });
@@ -161,16 +133,6 @@ export async function collectFromDataTransfer(
   return null;
 }
 
-// ── Directory picker (File System Access API) ──────────────────────────────
-//
-// The `<input webkitdirectory>` picker makes the browser enumerate every file in
-// the chosen folder before our code runs. On a project with dependencies
-// installed that is >100k entries and takes minutes, and no amount of chunking
-// on our side can help because the cost is paid inside the picker.
-//
-// This API hands us directory handles instead, so we descend ourselves and skip
-// ignored directories without ever reading their contents — turning a walk of
-// 113k entries into a walk of a few hundred.
 
 interface FsDirHandle {
   kind: 'directory';
@@ -206,7 +168,6 @@ async function walkHandle(
     if (out.length >= MAX_FILES) return;
 
     if (entry.kind === 'directory') {
-      // The whole point: never descend into dependencies or build output.
       if (IGNORED_DIRS.has(entry.name)) continue;
       await walkHandle(entry, `${prefix}${entry.name}/`, out, report, counter);
       continue;
@@ -218,15 +179,11 @@ async function walkHandle(
       const file = await entry.getFile();
       if (file.size <= MAX_FILE_BYTES) out.push({ file, path });
     }
-    // Report occasionally so the UI stays live without re-rendering per file.
     if (counter.seen % 200 === 0) report({ seen: counter.seen, kept: out.length });
   }
 }
 
-/**
- * Opens the directory picker and collects source files, reporting progress.
- * Returns null if the person cancels the picker.
- */
+/** Opens the directory picker and collects source files, reporting progress. */
 export async function collectFromDirectoryPicker(
   onProgress: (p: ScanProgress) => void = () => {},
 ): Promise<UploadSelection | null> {

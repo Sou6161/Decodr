@@ -15,12 +15,7 @@ import { STATUS_META } from '@/features/repositories/statusMeta';
 import { ProcessingView } from '@/features/repositories/ProcessingView';
 import { ApiClientError } from '@/services/apiClient';
 
-/**
- * Shell for a single project: loads it, gates on processing status, and renders
- * the current sub-view (Dashboard / Graph / Explain) via the router Outlet —
- * navigation lives in the sidebar. The loaded project is passed to children
- * through the Outlet context.
- */
+/** Shell for one project: loads it, waits for processing, then renders Dashboard, Graph or Explain. */
 export function RepositoryLayout() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -35,8 +30,6 @@ export function RepositoryLayout() {
 
   const { data: progress } = useRepositoryProgress(id, Boolean(repo) && !isSettled);
 
-  // A missing project (deleted, or a stale/invalid URL) → bounce to Projects,
-  // no scary error screen.
   const notFound = error instanceof ApiClientError && error.status === 404;
   useEffect(() => {
     if (notFound) navigate('/app', { replace: true });
@@ -62,7 +55,6 @@ export function RepositoryLayout() {
     );
   }
 
-  // A 404 is handled by the redirect effect above — render nothing meanwhile.
   if (notFound) return null;
 
   if (isError || !repo) {

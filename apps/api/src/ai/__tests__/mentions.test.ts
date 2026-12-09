@@ -51,8 +51,6 @@ describe('extractMentions', () => {
   });
 
   it('does not mine paths out of an ordinary question', () => {
-    // Without the error gate, any sentence naming a file would start pinning it
-    // and the question would be answered about that file instead.
     const { paths, isError } = extractMentions(
       'which dependencies are in package.json and src/App.tsx',
       PATHS,

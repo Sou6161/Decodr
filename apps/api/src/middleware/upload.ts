@@ -6,29 +6,17 @@ import type { RequestHandler } from 'express';
 import { storageRoot } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
-// Temp landing area for uploaded files (under the gitignored storage root).
 const UPLOAD_TMP = path.join(storageRoot, '_uploads');
 mkdirSync(UPLOAD_TMP, { recursive: true });
 
-/**
- * Files accepted for direct folder uploads: source extensions plus the small set
- * of manifests that answer "what does this project use?".
- *
- * This must stay in sync with the client-side filter in `collectFiles.ts` — the
- * client sends one manifest entry per file, so anything rejected here makes the
- * counts disagree and the whole upload fails.
- */
+/** Files accepted for direct folder uploads: source extensions plus the small set of manifests that answer "what does this project use?". */
 const SOURCE_FILE = /\.(tsx?|jsx?|mjs|cjs)$/i;
 const MANIFEST_FILE =
   /(^|\/)(package\.json|\.env\.example|\.env\.sample|tsconfig(\.[\w-]+)?\.json|jsconfig\.json)$/i;
 const accepted = (name: string): boolean =>
   SOURCE_FILE.test(name) || MANIFEST_FILE.test(name);
 
-/**
- * Multiple source files streamed to disk for a direct folder upload. The client
- * has already filtered out node_modules/builds/etc., so only source files (each
- * small) arrive; a per-file cap and count cap bound the request.
- */
+/** Multiple source files streamed to disk for a direct folder upload. */
 const folderUploader = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, UPLOAD_TMP),

@@ -13,10 +13,6 @@ import { logger } from '../utils/logger.js';
 
 const AskBodySchema = z.object({
   conversationId: z.string().min(1).optional(),
-  // 500 was far too tight: a considered architecture question — "walk me through
-  // the request path, and tell me where Socket.IO fits" — runs past it easily.
-  // This is generous but still bounded; at ~4 chars per token it costs about
-  // 1k tokens, negligible against the context budget.
   question: z
     .string()
     .min(3, 'Question is too short')
@@ -52,14 +48,7 @@ export const conversationController = {
     res.json(body);
   },
 
-  /**
-   * Streams the answer over Server-Sent Events.
-   *
-   * The same service runs, so the conversation is persisted identically; the
-   * only difference is that text reaches the browser as it is generated instead
-   * of after the whole answer is ready. A question that needs a file read can
-   * take a minute, and a spinner for that long reads as a hang.
-   */
+  /** Streams the answer over Server-Sent Events. */
   async askStream(req: Request, res: Response): Promise<void> {
     const { conversationId, question } = AskBodySchema.parse(req.body);
 
@@ -67,7 +56,6 @@ export const conversationController = {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
-      // Proxies that buffer would defeat the point of streaming.
       'X-Accel-Buffering': 'no',
     });
 
@@ -75,15 +63,8 @@ export const conversationController = {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    // If the reader stops the answer or navigates away, cancel the upstream
-    // call too. Previously this only muted the output — the model kept running
-    // and the tokens were still paid for.
     let aborted = false;
     const controller = new AbortController();
-    // `res` not `req`: for a streaming response the request stream closes once
-    // its body has been read, so req's 'close' says nothing about whether the
-    // reader is still there. res emits 'close' when the connection actually
-    // ends — which is what "they pressed Stop" looks like from here.
     res.on('close', () => {
       if (aborted || res.writableEnded) return;
       aborted = true;
@@ -91,10 +72,6 @@ export const conversationController = {
       logger.info('Explain stopped by the reader — upstream request cancelled');
     });
 
-    // A comment line every 15s while nothing else is being sent. A tool round
-    // or a slow model can go quiet for longer than a proxy's idle timeout, and
-    // a proxy that sees no bytes closes the connection mid-answer. SSE clients
-    // ignore comment lines, so the reader never sees these.
     const heartbeat = setInterval(() => {
       if (!aborted && !res.writableEnded) res.write(': ping\n\n');
     }, HEARTBEAT_MS);
@@ -128,7 +105,6 @@ export const conversationController = {
       });
       if (!aborted) send('done', result);
     } catch (err) {
-      // A stop is not a failure — the reader asked for it.
       if (aborted) return;
       const message =
         err instanceof AppError ? err.message : 'Something went wrong generating the explanation.';
@@ -177,10 +153,7 @@ export const conversationController = {
     res.status(204).send();
   },
 
-  /**
-   * Rewinds the thread to just before a message, deleting it and everything
-   * after. What an edited question does before it is re-asked.
-   */
+  /** Rewinds the thread to just before a message, deleting it and everything after. */
   async rewind(req: Request, res: Response): Promise<void> {
     await conversationService.rewindTo(
       requireParam(req, 'id'),
@@ -215,7 +188,6 @@ export const conversationController = {
 };
 
 const FeedbackBodySchema = z.object({
-  // null clears a rating, so a mis-click is undoable.
   feedback: z.union([z.literal(1), z.literal(-1), z.null()]),
   note: z.string().max(500).optional(),
 });

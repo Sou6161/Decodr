@@ -3,14 +3,7 @@ import { fileRepository } from '../repositories/fileRepository.js';
 import { AppError } from '../utils/AppError.js';
 import { STORED_CONTENT_LIMIT } from './repositoryProcessor.js';
 
-/**
- * Serves stored source to the reader.
- *
- * Answers cite files and line numbers, and until now those citations were text:
- * there was nothing to click and no way to check the answer without going back
- * to your editor. The source is already in Postgres — the upload's disk copy is
- * ephemeral on Render — so serving it is just a lookup.
- */
+/** Serves stored source to the reader. */
 
 export const fileService = {
   /** Every path in the repository, for mention autocomplete and the file list. */
@@ -24,9 +17,6 @@ export const fileService = {
 
     const file = await fileRepository.findByPath(repositoryId, trimmed);
     if (!file) throw AppError.notFound('File not found in this project', 'FILE_NOT_FOUND');
-    // Rows scanned before source was stored have no content. There is no disk
-    // copy to fall back to on a host with an ephemeral filesystem, so say so
-    // plainly rather than returning an empty file that looks like a bug.
     if (file.content === null) {
       throw AppError.notFound(
         'This file was scanned before source was stored. Re-upload the project to read it.',

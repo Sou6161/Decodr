@@ -3,20 +3,9 @@ import { MAX_HISTORY_TURNS, type HistoryTurn } from './promptBuilder.js';
 import { logger } from '../utils/logger.js';
 import { afterFinalMarker, finalLineInstruction } from './finalAnswer.js';
 
-/**
- * Rolling conversation summary.
- *
- * Only turns that have aged out of the verbatim window are summarized, and the
- * result is persisted, so a long thread costs one small extra call *occasionally*
- * rather than re-summarizing the whole history on every question.
- */
-
 /** Summarize only once this many turns have dropped out of the window. */
 const SUMMARIZE_BATCH = 4;
-/**
- * Room to think, plus the memo. The memo itself stays under SUMMARY_MAX_CHARS;
- * the budget is larger so a model that reasons first can still finish.
- */
+/** Room to think, plus the memo. */
 const SUMMARY_MAX_TOKENS = 1000;
 const SUMMARY_MAX_CHARS = 1800;
 /** Past answers are clipped hard before summarizing; the opening carries the point. */
@@ -36,18 +25,11 @@ export interface SummaryState {
   summarizedCount: number;
 }
 
-/**
- * Returns an updated summary when enough turns have aged out, or `null` when
- * there's nothing new worth summarizing (the common case — no AI call is made).
- *
- * A failure here is deliberately non-fatal: the summary is an optimization, and
- * losing it degrades context slightly rather than failing the user's question.
- */
+/** Returns an updated summary once enough turns have aged out, otherwise `null` without calling the AI. */
 export async function maybeExtendSummary(
   history: HistoryTurn[],
   state: SummaryState,
 ): Promise<{ summary: string; summarizedCount: number } | null> {
-  // Turns that will NOT be replayed verbatim are the ones needing a summary.
   const agedOut = Math.max(0, history.length - MAX_HISTORY_TURNS);
   const pending = history.slice(state.summarizedCount, agedOut);
 
@@ -80,11 +62,6 @@ export async function maybeExtendSummary(
       maxTokens: SUMMARY_MAX_TOKENS,
     });
 
-    // The summary is replayed into every later prompt as "earlier in this
-    // conversation", so reasoning text leaking into it would quietly corrupt
-    // the thread's memory rather than fail visibly. With no marker, trust the
-    // reply only if the model finished; a cut-off reply is most likely a
-    // half-written chain of thought.
     const marked = afterFinalMarker(result.text);
     if (!marked && result.finishReason === 'length') return null;
     const text = (marked ?? result.text).trim();

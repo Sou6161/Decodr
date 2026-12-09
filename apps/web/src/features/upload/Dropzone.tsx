@@ -18,14 +18,7 @@ interface DropzoneProps {
   error?: string | null;
 }
 
-/**
- * True on a phone or tablet: a coarse pointer and no hover. Those devices have
- * no drag-and-drop from a file manager and no mouse to "click", so the
- * instructions have to talk about tapping instead.
- *
- * Folder picking needs a current phone browser — Safari on iOS 18.4+, Chrome
- * 132+ or Firefox 142+ on Android. Older phone browsers are not supported.
- */
+/** True on a phone or tablet: a coarse pointer and no hover. */
 function isTouchDevice(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
@@ -36,11 +29,8 @@ export function Dropzone({ onSelect, isUploading, error }: DropzoneProps) {
   const folderRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  // Reading a folder is a separate, sometimes slow phase before any upload
-  // starts. Showing "Uploading…" through it made a scan look like a stall.
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState<ScanProgress | null>(null);
-  // Read once: whether this is a touch device does not change mid-visit.
   const [touch] = useState(isTouchDevice);
 
   const emit = useCallback(
@@ -74,8 +64,6 @@ export function Dropzone({ onSelect, isUploading, error }: DropzoneProps) {
   const handleFolderInput = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setScanning(true);
-    // Yield once so the scanning state paints before the synchronous filter
-    // blocks the main thread on a very large folder.
     await new Promise((r) => setTimeout(r, 0));
     try {
       const files = collectFromInput(fileList);
@@ -86,10 +74,6 @@ export function Dropzone({ onSelect, isUploading, error }: DropzoneProps) {
     }
   };
 
-  /**
-   * Preferred path: walk the directory ourselves so ignored folders are never
-   * opened. Falls back to the file input on browsers without the API.
-   */
   const pickFolder = async () => {
     if (isUploading || scanning) return;
     if (!supportsDirectoryPicker()) {
@@ -173,7 +157,6 @@ export function Dropzone({ onSelect, isUploading, error }: DropzoneProps) {
                 : 'Drag a folder in, or click to pick one. Only source files are read. node_modules, builds and .git are left out for you.'}
         </p>
 
-        {/* Folder picker: webkitdirectory is set imperatively (not a standard React prop). */}
         <input
           ref={(el) => {
             folderRef.current = el;

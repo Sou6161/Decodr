@@ -20,10 +20,7 @@ const ORDER: RepositoryStatus[] = [
   RepositoryStatus.Ready,
 ];
 
-/**
- * Analysis progress as a journey: the stages are stations on one line, the
- * line fills in as the percentage climbs, and a train sits where the work is.
- */
+/** Analysis progress drawn as a transit line: stages are stations and a train marks the current one. */
 export function ProcessingView({ progress }: { progress: RepositoryProgress }) {
   const failed = progress.status === RepositoryStatus.Failed;
   const currentIndex = ORDER.indexOf(progress.status);
@@ -44,9 +41,7 @@ export function ProcessingView({ progress }: { progress: RepositoryProgress }) {
       </div>
 
       <div className="relative mx-3 mb-2 mt-10 sm:mx-6">
-        {/* Track still to travel */}
         <span className="absolute inset-x-0 top-1/2 h-[7px] -translate-y-1/2 rounded-full bg-[repeating-linear-gradient(90deg,var(--color-border-strong)_0_14px,transparent_14px_22px)]" />
-        {/* Track already travelled */}
         <motion.span
           className="absolute left-0 top-1/2 h-[7px] -translate-y-1/2 rounded-full"
           style={{ background: lineColor }}

@@ -6,10 +6,7 @@ import { gracefulShutdown } from '../gracefulShutdown.js';
 
 const later = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/**
- * A real HTTP server with a route that is still working when the signal lands —
- * the case a deploy hits whenever someone is mid-answer.
- */
+/** A real HTTP server with a route that is still working when the signal lands — the case a deploy hits whenever someone is mid-answer. */
 function startServer(workMs: number, onSaved?: () => void) {
   const app = express();
   app.get(
@@ -17,7 +14,6 @@ function startServer(workMs: number, onSaved?: () => void) {
     asyncHandler(async (_req, res) => {
       res.write('started');
       await later(workMs);
-      // Stands in for the write a stopped answer makes after its socket closes.
       onSaved?.();
       if (!res.writableEnded && !res.destroyed) res.end(' done');
     }),
@@ -36,7 +32,6 @@ describe('gracefulShutdown', () => {
     const result = await gracefulShutdown(server, { drainMs: 5_000, saveMs: 1_000 });
 
     expect(result.drainedCleanly).toBe(true);
-    // The reader got the whole answer, not a connection reset.
     expect(await response).toBe('started done');
   });
 
@@ -63,10 +58,7 @@ describe('gracefulShutdown', () => {
     const result = await gracefulShutdown(server, { drainMs: 100, saveMs: 2_000 });
 
     expect(result.drainedCleanly).toBe(false);
-    // The save that follows a cut connection still ran before shutdown returned —
-    // which is what lets the database be disconnected safely afterwards.
     expect(saved).toBe(true);
-    // Bounded by drain + the handler's remaining work, not by saveMs.
     expect(Date.now() - started).toBeLessThan(1_500);
     await response;
   });

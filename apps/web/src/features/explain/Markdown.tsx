@@ -1,15 +1,6 @@
 import { createContext, Fragment, memo, useContext, useState, type ReactNode } from 'react';
 
-/**
- * Minimal, dependency-free markdown renderer for the subset the explanation
- * persona uses: paragraphs, headings, bullet/numbered lists, fenced code
- * blocks, inline `code`, and **bold**. Built by hand — no markdown library.
- *
- * With `onOpenFile`, inline code that reads like a file path becomes a button
- * that opens that file. An answer cites paths constantly and they used to be
- * inert text, which made every citation something the reader had to take on
- * trust or go and check by hand in their editor.
- */
+/** Dependency-free markdown renderer for the subset AI answers use: headings, lists, code, tables, bold. */
 export function Markdown({
   content,
   onOpenFile,
@@ -18,8 +9,6 @@ export function Markdown({
   onOpenFile?: (path: string, line?: number) => void;
 }) {
   const { settled, tail } = splitSettled(content);
-  // Spacing is set per block rather than with a uniform gap: a heading needs
-  // room above it and little below, so it binds to the text it introduces.
   return (
     <FileLinkContext.Provider value={onOpenFile ?? null}>
       <div className="text-[14.5px] leading-7 text-foreground/90">
@@ -30,15 +19,7 @@ export function Markdown({
   );
 }
 
-/**
- * Splits markdown at the last blank line that sits OUTSIDE a code fence.
- *
- * While an answer streams, the whole growing string used to be re-parsed on
- * every token — quadratic over the answer. Everything before that blank line
- * is finished blocks that the next token cannot change, so it renders through
- * a memoised component and only the tail is parsed again. A blank line inside
- * an open fence is not a boundary: the code block is still being written.
- */
+/** Splits markdown at the last blank line that sits OUTSIDE a code fence. */
 export function splitSettled(md: string): { settled: string; tail: string } {
   const text = md.replace(/\r\n/g, '\n');
   let inFence = false;
@@ -60,20 +41,10 @@ const SettledBlocks = memo(function SettledBlocks({ text }: { text: string }) {
   return <>{text ? renderBlocks(text) : null}</>;
 });
 
-/**
- * Passed through context rather than down every render helper. The block and
- * inline renderers are plain module functions several levels deep, and
- * threading a callback through all of them to reach one branch of
- * `renderInline` would be the only reason any of them took props.
- */
+/** Passed through context rather than down every render helper. */
 const FileLinkContext = createContext<((path: string, line?: number) => void) | null>(null);
 
-/**
- * Inline code that is a file reference: `src/App.tsx`, `src/App.tsx:42`,
- * `package.json`. Requires a real-looking extension so that `useState` or
- * `node.id` is never mistaken for a path — a false positive here renders a
- * button that opens nothing, which is worse than plain text.
- */
+/** Inline code that is a file reference: `src/App.tsx`, `src/App.tsx:42`, `package.json`. */
 const FILE_CITATION =
   /^([\w.-]+(?:\/[\w.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|css|scss|md|html|ya?ml|prisma|sql))(?::(\d+))?(?::\d+)?$/;
 
@@ -89,13 +60,7 @@ function splitRow(line: string): string[] {
   return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 }
 
-/**
- * A code sample with its language and a copy action.
- *
- * Copying matters here specifically: the whole point of an explanation is that
- * the reader goes and does something with the code, and hand-selecting from a
- * scrolling block is fiddly.
- */
+/** A code sample with its language and a copy action. */
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -105,8 +70,6 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard can be blocked (permissions, insecure context); the code is
-      // still selectable, so failing quietly is better than an error toast.
     }
   };
 
@@ -140,7 +103,6 @@ function renderBlocks(md: string): ReactNode[] {
   while (i < lines.length) {
     const line = lines[i]!;
 
-    // Fenced code block
     if (line.trimStart().startsWith('```')) {
       const lang = line.trim().slice(3).trim();
       const code: string[] = [];
@@ -154,13 +116,11 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Blank line
     if (line.trim() === '') {
       i += 1;
       continue;
     }
 
-    // Heading
     const heading = /^(#{1,4})\s+(.*)$/.exec(line);
     if (heading) {
       blocks.push(
@@ -175,15 +135,12 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Horizontal rule. Models use these as section dividers; without a branch
-    // they rendered as a paragraph of literal dashes.
     if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
       blocks.push(<hr key={key++} className="my-6 border-border" />);
       i += 1;
       continue;
     }
 
-    // Blockquote — used for asides and warnings.
     if (/^\s*>\s?/.test(line)) {
       const quoted: string[] = [];
       while (i < lines.length && /^\s*>\s?/.test(lines[i]!)) {
@@ -201,9 +158,6 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Table: a header row, a |---|---| separator, then body rows. Without this
-    // the pipes fall through to the paragraph branch and collapse into one
-    // unreadable run-on line.
     if (line.trimStart().startsWith('|') && isTableSeparator(lines[i + 1])) {
       const header = splitRow(line);
       i += 2; // header + separator
@@ -241,15 +195,12 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Unordered list. Indentation is kept so nested bullets stay nested —
-    // stripping it flattened hierarchical breakdowns into one level.
     if (/^\s*[-*]\s+/.test(line)) {
       const items: { text: string; depth: number; done?: boolean }[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i]!)) {
         const raw = lines[i]!;
         const indent = /^(\s*)/.exec(raw)![1]!.replace(/\t/g, '  ').length;
         let text = raw.replace(/^\s*[-*]\s+/, '');
-        // Task-list marker, if present.
         const task = /^\[([ xX])\]\s+(.*)$/.exec(text);
         const done = task ? task[1] !== ' ' : undefined;
         if (task) text = task[2]!;
@@ -279,7 +230,6 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i]!)) {
@@ -299,7 +249,6 @@ function renderBlocks(md: string): ReactNode[] {
       continue;
     }
 
-    // Paragraph (gather consecutive plain lines)
     const para: string[] = [];
     while (
       i < lines.length &&
@@ -325,8 +274,6 @@ function renderBlocks(md: string): ReactNode[] {
 /** Inline formatting: `code` and **bold**. */
 function renderInline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  // Order matters: code first so markup inside a snippet is left alone, then
-  // bold before italic so `**x**` is not mistaken for two italics.
   const regex =
     /(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\[[^\]]+\]\([^)\s]+\)|(?<![\w*])\*[^*\n]+\*(?![\w*])|(?<![\w_])_[^_\n]+_(?![\w_]))/g;
   let last = 0;
@@ -347,8 +294,6 @@ function renderInline(text: string): ReactNode[] {
     } else if (token.startsWith('[')) {
       const m = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(token)!;
       const href = m[2]!;
-      // Only linkify schemes that are safe to click; anything else stays text
-      // so a model cannot emit javascript: and have it rendered as a link.
       const safe = /^https?:\/\//i.test(href);
       parts.push(
         safe ? (
@@ -384,13 +329,7 @@ function renderInline(text: string): ReactNode[] {
   return parts;
 }
 
-/**
- * Inline code, as a button when it names a file the viewer can open.
- *
- * A component rather than a branch in `renderInline` because reading the
- * context is a hook, and `renderInline` is a loop that runs a variable number
- * of times per call.
- */
+/** Inline code, as a button when it names a file the viewer can open. */
 function InlineCode({ text }: { text: string }) {
   const onOpenFile = useContext(FileLinkContext);
   const match = onOpenFile ? FILE_CITATION.exec(text.trim()) : null;

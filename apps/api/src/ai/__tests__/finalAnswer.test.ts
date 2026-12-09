@@ -3,7 +3,6 @@ import { afterFinalMarker, finalLines } from '../finalAnswer.js';
 
 describe('finalLines', () => {
   it('reads only the marked lines out of a reply that reasons first', () => {
-    // The shape the production model actually produces when it thinks out loud.
     const reply = [
       'The user is asking about the Counter component. This is a question about',
       'React state, so a good title names the component.',

@@ -11,11 +11,7 @@ import { repositoryRepository } from '../repositories/repositoryRepository.js';
 import { fileRepository } from '../repositories/fileRepository.js';
 import { analyzeAndPersist } from './analysisService.js';
 
-/**
- * How much of each file to persist. Retrieval sends at most 12k chars of a file
- * and `read_files` at most 22k, so anything beyond this is never sent to the
- * model — storing more would only grow the database.
- */
+/** How much of each file to persist. */
 export const STORED_CONTENT_LIMIT = 64_000;
 
 /** A file staged on disk (temp path) with the repo-relative path it should live at. */
@@ -24,13 +20,7 @@ export interface StagedFile {
   relativePath: string;
 }
 
-/**
- * Scans a prepared project directory, parses it, and persists the results:
- *
- *   SCANNING → ANALYZING → READY
- *
- * Runs once the uploaded folder's files are in place on disk.
- */
+/** Scans a prepared project directory, parses it, and saves the results. */
 async function runAnalysis(repositoryId: string, projectDir: string): Promise<void> {
   await repositoryRepository.update(repositoryId, { status: RepositoryStatus.Scanning });
   const scan = await scanRepository(projectDir);
@@ -48,7 +38,6 @@ async function runAnalysis(repositoryId: string, projectDir: string): Promise<vo
       path: f.relativePath,
       sizeBytes: f.sizeBytes,
       lineCount: f.lineCount,
-      // Persisted so explanations keep working after the host wipes its disk.
       content: storableText(f.content.slice(0, STORED_CONTENT_LIMIT)),
     })),
   );
@@ -65,8 +54,6 @@ async function runAnalysis(repositoryId: string, projectDir: string): Promise<vo
     repositoryId,
     scan.projectRoot,
     persistedFiles.map((f) => ({ id: f.id, path: f.path })),
-    // The full text the scanner read (not the capped DB copy), so nothing is
-    // read from disk twice and parsing sees whole files.
     new Map(scan.files.map((f) => [f.relativePath, f.content])),
   );
 
@@ -85,12 +72,7 @@ async function runAnalysis(repositoryId: string, projectDir: string): Promise<vo
   );
 }
 
-/**
- * What the project page shows when analysis fails. Our own AppErrors are
- * written for people, so they pass through; errors from libraries (the
- * filesystem, the parser) are not, so they get a plain explanation instead.
- * The raw message always goes to the log.
- */
+/** What the project page shows when analysis fails. */
 function failureMessage(err: unknown): string {
   if (err instanceof AppError) return err.message;
   const code = (err as NodeJS.ErrnoException | undefined)?.code ?? '';
@@ -108,11 +90,7 @@ async function markFailed(repositoryId: string, err: unknown): Promise<void> {
     .catch((updateErr) => logger.error('Failed to record FAILED status', updateErr));
 }
 
-/**
- * Folder intake: the client already filtered to source files, so we just place
- * each staged file at its repo-relative path (path-traversal guarded) and run
- * analysis. No archive, no node_modules — fast and small.
- */
+/** Places each uploaded source file at its project path (traversal-guarded), then runs analysis. */
 export async function processFolder(
   repositoryId: string,
   files: StagedFile[],
@@ -123,12 +101,10 @@ export async function processFolder(
 
     for (const file of files) {
       const target = path.resolve(projectDir, file.relativePath);
-      // Guard: the resolved path must stay within the project directory.
       if (target !== projectDir && !target.startsWith(projectDir + path.sep)) {
         throw AppError.unprocessable(`Unsafe file path: ${file.relativePath}`);
       }
       await mkdir(path.dirname(target), { recursive: true });
-      // rename is atomic on the same filesystem; fall back to copy across devices.
       await rename(file.tempPath, target).catch(async () => {
         await copyFile(file.tempPath, target);
         await removeFile(file.tempPath).catch(() => undefined);

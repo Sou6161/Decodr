@@ -9,8 +9,6 @@ describe('classifyQuestion', () => {
   });
 
   it('handles any term of address after a greeting', () => {
-    // Listing these words one by one was a losing game — "man" and "dude" were
-    // both missed at first, and a greeting reached the code-explanation path.
     for (const q of ['hi man', 'hey dude', 'hello buddy', 'hi bro', 'yo man', 'hi sir']) {
       expect(classifyQuestion(q), q).toBe('smalltalk');
     }
@@ -67,8 +65,6 @@ describe('classifyQuestion', () => {
   });
 
   it('keeps project-anchored questions on the code path', () => {
-    // These all match a general-knowledge pattern too, so they are exactly the
-    // cases where the general path would wrongly swallow a real code question.
     for (const q of [
       'how do i add a new route in this project',
       'what is the difference between the two layouts here',
@@ -77,7 +73,6 @@ describe('classifyQuestion', () => {
       'write me a test for apps/web/src/utils/cn.ts',
       'which file holds the rate limiter',
       'how do i use the useDashboard hook',
-      // A named technology plus anything anchoring it to this repo stays code.
       'should i use zustand or redux here',
       'how do i deploy this to render',
     ]) {

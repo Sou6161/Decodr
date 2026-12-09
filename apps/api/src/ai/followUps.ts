@@ -2,26 +2,10 @@ import { getAIProvider } from './providerFactory.js';
 import { logger } from '../utils/logger.js';
 import { finalLineInstruction, finalLines } from './finalAnswer.js';
 
-/**
- * Next questions to offer after an answer.
- *
- * The chips used to be derived on the client from graph nodes whose names
- * appeared in the answer, which is why they often read as beside the point:
- * they knew the import graph but not the conversation. These are written
- * against the answer itself, so "and how does that get cached?" can follow a
- * paragraph about caching.
- *
- * Generated in a separate call *after* the answer is already on screen. Asking
- * for them inside the answer meant either delaying the reply or streaming a
- * delimiter block into the reader's view and stripping it afterwards.
- */
+/** Next questions to offer after an answer. */
 
 const MAX_FOLLOWUPS = 3;
-/**
- * Room to think before answering. At 120 a model that reasons first spent the
- * whole budget narrating and was cut off at "1. Where", so a general question
- * reliably got no suggestions at all. See finalAnswer.ts.
- */
+/** Room to think before answering. */
 const FOLLOWUP_MAX_TOKENS = 600;
 /** A chip has to fit on one line next to two others. */
 const FOLLOWUP_MAX_CHARS = 60;
@@ -50,12 +34,7 @@ function clean(line: string): string {
     .trim();
 }
 
-/**
- * Returns up to three follow-up questions, or an empty array.
- *
- * Never throws: suggestions are a convenience, and a thread without chips is
- * not a broken thread.
- */
+/** Returns up to three follow-up questions, or an empty array. */
 export async function generateFollowUps(
   question: string,
   answer: string,
@@ -78,13 +57,9 @@ export async function generateFollowUps(
       maxTokens: FOLLOWUP_MAX_TOKENS,
     });
 
-    // Marked lines when the model used them; otherwise every line, which is what
-    // a model that answers directly without reasoning produces.
     const marked = finalLines(result.text);
     return (marked.length > 0 ? marked : result.text.split('\n'))
       .map(clean)
-      // A line with no question in it is usually the model narrating ("Here are
-      // three follow-ups:"), which is not something to offer as a chip.
       .filter((l) => l.length > 0 && l.length <= FOLLOWUP_MAX_CHARS && /[?]$/.test(l))
       .slice(0, MAX_FOLLOWUPS);
   } catch (err) {

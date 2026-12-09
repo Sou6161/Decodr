@@ -23,45 +23,20 @@ export function useConversation(repoId: string, conversationId: string | null) {
   });
 }
 
-/**
- * When to re-read a thread for the things the server generates after the
- * answer: its title and its follow-up suggestions. Both are short completions
- * that start only once the answer has been sent. One read at 1.5s covered a
- * fast model and missed a slow one, whose chips then only appeared on the next
- * navigation — so it checks again, backing off, and stops once they are in.
- *
- * Measured against production on the free model chain: follow-ups landed 6.5s
- * after the answer, with the first token of the answer itself taking 12s. A
- * model that falls back to the next in the chain is slower again, so the last
- * check is well past what a healthy primary needs. Checks after everything has
- * arrived are skipped, so the long tail costs nothing in the common case.
- */
+/** When to re-read a thread for the things the server generates after the answer: its title and its follow-up suggestions. */
 const BACKGROUND_SETTLE_MS = [2000, 5000, 9000, 15000, 25000];
 
-/**
- * Asks a question. On success it writes the two new messages straight into the
- * conversation-detail cache (no refetch flicker) and refreshes the list.
- */
+/** Asks a question. */
 export function useAsk(repoId: string) {
   const queryClient = useQueryClient();
-  // The answer as it arrives, so the page can render it before it is complete.
   const [streamed, setStreamed] = useState('');
   const [openedFiles, setOpenedFiles] = useState<string[]>([]);
   const [intent, setIntent] = useState<AskIntent | null>(null);
-  // The question that failed, kept so the thread can offer to run it again.
-  // A toast disappears; a failed turn you can retry does not.
   const [failed, setFailed] = useState<{ question: string; message: string } | null>(null);
   const [contextFiles, setContextFiles] = useState<string[]>([]);
-  // Set while the model is re-reading after opening files, so the UI can
-  // explain why the text it was showing just cleared.
   const [rereading, setRereading] = useState(false);
-  // Held so the reader can stop an answer in progress.
   const abortRef = useRef<AbortController | null>(null);
-  // The thread the server opened for this question, announced before the answer.
-  // Kept in a ref so learning it does not re-render mid-stream.
   const startedConversation = useRef<string | null>(null);
-  // Set when an answer is stopped on a thread the page is not showing yet, so
-  // the page can switch to it and reveal what was saved.
   const [recovered, setRecovered] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -100,17 +75,7 @@ export function useAsk(repoId: string) {
         }),
       );
       void queryClient.invalidateQueries({ queryKey: conversationKeys.all(repoId) });
-      // A new thread is saved under a placeholder title and renamed by the
-      // server a moment later, once the model has read the question. Pick that
-      // up so the sidebar settles on the real name instead of showing the
-      // opening clause until the next navigation.
-      // Both the generated title (on the list) and the generated follow-ups (on
-      // the answer, in the detail query) land shortly after the answer itself.
       const detailKey = conversationKeys.detail(repoId, conversation.id);
-      // The title and the follow-ups are two INDEPENDENT background calls that
-      // finish in either order. Stopping as soon as the chips arrived left a new
-      // thread's sidebar stuck on its placeholder title whenever the title was
-      // the slower of the two.
       const isNewThread = !vars.conversationId;
       const placeholderTitle = conversation.title;
       const settled = () => {
@@ -123,13 +88,11 @@ export function useAsk(repoId: string) {
       };
       for (const delay of BACKGROUND_SETTLE_MS) {
         window.setTimeout(() => {
-          // Once both are in, later checks would only re-read what is on screen.
           if (settled()) return;
           void queryClient.invalidateQueries({ queryKey: conversationKeys.all(repoId) });
           void queryClient.invalidateQueries({ queryKey: detailKey });
         }, delay);
       }
-      // The persisted message now renders from cache; drop the partial copy.
       setStreamed('');
       setOpenedFiles([]);
       setIntent(null);
@@ -137,12 +100,7 @@ export function useAsk(repoId: string) {
       setRereading(false);
     },
     onError: (error, vars) => {
-      // AbortError means the reader pressed Stop — not something to apologise for.
       if (error instanceof Error && error.name === 'AbortError') {
-        // The server saves what was written before the stop, marked as
-        // incomplete. Nothing refetched it, so the text the reader was part way
-        // through vanished from the screen and only came back on a reload —
-        // which looks exactly like losing it.
         const thread = vars.conversationId ?? startedConversation.current;
         void queryClient.invalidateQueries({ queryKey: conversationKeys.all(repoId) });
         if (thread) {
@@ -150,8 +108,6 @@ export function useAsk(repoId: string) {
             queryKey: conversationKeys.detail(repoId, thread),
           });
         }
-        // A stop on the first message of a new thread: the page is not showing
-        // that thread yet, so it has to be told to open it.
         if (!vars.conversationId && startedConversation.current) {
           setRecovered(startedConversation.current);
         }
@@ -221,12 +177,7 @@ export function useDeleteConversation(repoId: string) {
   });
 }
 
-/**
- * Every path in the project, for @-mention autocomplete.
- *
- * Cached indefinitely: a project's file list cannot change after it has been
- * scanned, so re-fetching it while someone types would be pure waste.
- */
+/** Every path in the project, for @-mention autocomplete. */
 export function useFilePaths(repoId: string) {
   return useQuery({
     queryKey: fileKeys.list(repoId),
@@ -245,10 +196,7 @@ export function useFileContent(repoId: string, path: string | null) {
   });
 }
 
-/**
- * Rates an answer. The rating is written into the cached conversation straight
- * away — a thumb that waits for a round trip feels broken.
- */
+/** Rates an answer. */
 export function useRateMessage(repoId: string, cid: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -276,18 +224,13 @@ export function useRateMessage(repoId: string, cid: string | null) {
   });
 }
 
-/**
- * Rewinds a thread to just before a message, so an edited question replaces the
- * turn instead of being appended under a near-identical one.
- */
+/** Rewinds a thread to just before a message, so an edited question replaces the turn instead of being appended under a near-identical one. */
 export function useRewind(repoId: string, cid: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (mid: string) => explainApi.rewindTo(repoId, cid as string, mid),
     onSuccess: (_data, mid) => {
       if (!cid) return;
-      // Drop the deleted turns locally rather than refetching, so the thread
-      // rewinds in the same frame the new question is sent.
       queryClient.setQueryData<ConversationWithMessages>(
         conversationKeys.detail(repoId, cid),
         (old) => {

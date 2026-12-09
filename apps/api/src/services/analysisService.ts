@@ -17,24 +17,10 @@ export interface AnalysisCounts {
 
 const componentKey = (path: string, name: string): string => `${path}::${name}`;
 
-/**
- * Upper bound on the write transaction. Inserts are bulk, so even a large
- * project takes seconds; Prisma's 5s default was the risk, not the work.
- */
+/** Upper bound on the write transaction. */
 const TRANSACTION_TIMEOUT_MS = 120_000;
 
-/**
- * Parses the repository's source, persists components/hooks/routes/edges, and
- * recomputes graph in-degrees. Idempotent: existing analysis rows for the
- * repository are cleared first, so re-analysis is safe.
- *
- * Parsing happens first, outside any transaction — it is CPU work and holds no
- * locks. Every write then runs in ONE transaction: the deletes, the inserts,
- * the edges and the in-degree update commit together or not at all. Before,
- * they were separate statements, so a failure halfway (a dropped connection,
- * a deploy) could leave a project with components but no edges, or with its
- * old analysis deleted and no new one.
- */
+/** Parses the repository's source, persists components/hooks/routes/edges, and recomputes graph in-degrees. */
 export async function analyzeAndPersist(
   repositoryId: string,
   projectRoot: string,
@@ -49,7 +35,6 @@ export async function analyzeAndPersist(
     contents,
   );
 
-  // 1. Components + hooks (both need a fileId).
   const componentRows: Prisma.ComponentCreateManyInput[] = [];
   const hookRows: Prisma.HookCreateManyInput[] = [];
   for (const file of parsed) {
@@ -78,9 +63,6 @@ export async function analyzeAndPersist(
     }
   }
 
-  // 2. Routes — React Router (from JSX/config) plus file-based conventions
-  //    (Expo Router / Next.js). The route file's default-export component names
-  //    each file-based route.
   const defaultComponentByPath = new Map<string, string>();
   for (const file of parsed) {
     const def = file.components.find((c) => c.isDefaultExport);
@@ -100,7 +82,6 @@ export async function analyzeAndPersist(
     filePath: r.filePath,
   }));
 
-  // Merge and dedupe by URL path (a project uses one routing system in practice).
   const routesByPath = new Map<string, { path: string; componentName: string | null; filePath: string }>();
   for (const row of [...reactRouterRows, ...fileBasedRows]) {
     if (!routesByPath.has(row.path)) routesByPath.set(row.path, row);
@@ -111,7 +92,6 @@ export async function analyzeAndPersist(
 
   const edgeCount = await prisma.$transaction(
     async (tx) => {
-      // Clear any prior analysis (edges first — FK to components).
       await edgeRepository.deleteByRepository(repositoryId, tx);
       await componentRepository.deleteByRepository(repositoryId, tx);
       await hookRepository.deleteByRepository(repositoryId, tx);
@@ -121,7 +101,6 @@ export async function analyzeAndPersist(
       if (hookRows.length) await hookRepository.createMany(hookRows, tx);
       if (routeRows.length) await routeRepository.createMany(routeRows, tx);
 
-      // 3. Edges — map component refs to the ids just inserted.
       const persistedComponents = await componentRepository.listByRepository(repositoryId, tx);
       const idByKey = new Map(
         persistedComponents.map((c) => [componentKey(c.file.path, c.name), c.id]),
@@ -135,7 +114,6 @@ export async function analyzeAndPersist(
       }
       if (edgeRows.length) await edgeRepository.createMany(edgeRows, tx);
 
-      // 4. Recompute in-degrees for node metadata.
       await componentRepository.updateImportedByCounts(repositoryId, tx);
       return edgeRows.length;
     },

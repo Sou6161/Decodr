@@ -11,11 +11,7 @@ import type {
 import { AppError } from '../../utils/AppError.js';
 import { logger } from '../../utils/logger.js';
 
-/**
- * Unwraps the nested `cause` chain a failed fetch produces. The OpenAI SDK's
- * APIConnectionError says only "Connection error."; the actual reason
- * (ENOTFOUND, ECONNRESET, a TLS or timeout code) is buried underneath.
- */
+/** Unwraps the nested `cause` chain a failed fetch produces. */
 function describeCause(err: unknown, depth = 0): string {
   if (!(err instanceof Error) || depth > 4) return '';
   const code = (err as NodeJS.ErrnoException).code;
@@ -24,14 +20,7 @@ function describeCause(err: unknown, depth = 0): string {
   return deeper ? `${here} <- ${deeper}` : here;
 }
 
-/**
- * Turns an upstream failure into something the reader can act on.
- *
- * Provider messages are passed through verbatim nowhere: they name the gateway,
- * the upstream vendor and the model ("Upstream error from Nvidia: Service
- * temporarily overloaded"), which is nobody's business but ours and tells the
- * reader nothing about what to do next. The detail is logged instead.
- */
+/** Turns an upstream failure into something the reader can act on. */
 export function userFacingMessage(status: number | undefined, detail: string): string {
   const text = detail.toLowerCase();
 
@@ -53,46 +42,26 @@ export function userFacingMessage(status: number | undefined, detail: string): s
   return 'The explanation service had a problem. Please try again.';
 }
 
-/**
- * True when another model has a real chance of succeeding where this one did not.
- *
- * Deliberately excludes 400 and 401/403: a malformed request or a bad key is
- * wrong everywhere, and retrying it just spends the reader's time.
- */
+/** True when another model has a real chance of succeeding where this one did not. */
 export function worthRetryingElsewhere(status: number | undefined, err: unknown): boolean {
   if (status === 429 || status === 402 || status === 404) return true;
   if (status !== undefined && status >= 500) return true;
 
-  // A 400 is usually a malformed request — wrong on every model — but it is also
-  // what a gateway returns for a model name it does not recognise, which the
-  // next model in the chain would not share.
   if (status === 400) {
     const text = (err instanceof Error ? err.message : String(err)).toLowerCase();
     return text.includes('model');
   }
 
-  // A connection failure, unless the caller aborted on purpose.
   if (status === undefined) return !isAbort(err);
   return false;
 }
 
-/**
- * Whether a model draws on the account's shared free-request quota. Every
- * `:free` model does, and so does OpenRouter's free router.
- */
+/** Whether a model draws on the account's shared free-request quota. */
 export function isFreeModel(model: string): boolean {
   return model.endsWith(':free') || model === 'openrouter/free';
 }
 
-/**
- * When the account's daily free-model quota resets, if this error says it is
- * used up; otherwise null.
- *
- * This is not an ordinary rate limit. OpenRouter caps free-model requests per
- * ACCOUNT per day — 50 on a free-tier account — and every free model draws on
- * the same allowance. Once it is gone, trying the next free model in the chain
- * is a guaranteed failure, and so is every retry until the reset.
- */
+/** When the account's daily free-model quota resets, if this error says it is used up; otherwise null. */
 export function freeQuotaResetAt(err: unknown, now = Date.now()): number | null {
   if (!(err instanceof OpenAI.APIError) || err.status !== 429) return null;
   const body = err.error as
@@ -105,7 +74,6 @@ export function freeQuotaResetAt(err: unknown, now = Date.now()): number | null 
     body?.metadata?.headers?.['X-RateLimit-Reset'];
   const reset = Number(raw);
   if (Number.isFinite(reset) && reset > now) return reset;
-  // No usable header: the cap is per UTC day, so it resets at the next midnight.
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
 }
@@ -119,14 +87,7 @@ export function quotaExhaustedMessage(resetsAt: number, now = Date.now()): strin
   );
 }
 
-/**
- * How long a failed model goes to the back of the queue.
- *
- * Scaled to how long the cause usually lasts. Exhausted credits and a withdrawn
- * model do not recover in seconds; a rate limit or an overloaded pool often
- * does. A model in cooldown is still tried as a last resort, so getting these
- * too long costs latency on a recovered model, never a failed request.
- */
+/** How long a failed model goes to the back of the queue. */
 export function cooldownFor(status: number | undefined): number {
   if (status === 402) return 10 * 60_000; // out of credits
   if (status === 404 || status === 400) return 30 * 60_000; // model withdrawn or unknown
@@ -134,14 +95,7 @@ export function cooldownFor(status: number | undefined): number {
   return 20_000; // overloaded, 5xx, or a dropped connection
 }
 
-/**
- * Whether an error is the caller stopping the request on purpose.
- *
- * Checking `name === 'AbortError'` alone was not enough: the OpenAI SDK throws
- * its own `APIUserAbortError`, whose name is plain "Error". A reader pressing
- * Stop was therefore classified as a connection failure and retried on the next
- * model in the chain — stopping an answer could walk every fallback in turn.
- */
+/** Whether an error is the caller stopping the request on purpose. */
 export function isAbort(err: unknown): boolean {
   return (
     err instanceof APIUserAbortError ||
@@ -159,11 +113,7 @@ interface RawToolCall {
   function: { name: string; arguments: string };
 }
 
-/**
- * Converts our message shape to the OpenAI wire format. Assistant turns that
- * requested tools and the tool results answering them have to round-trip
- * exactly, or the model loses track of which result belongs to which call.
- */
+/** Converts our message shape to the OpenAI wire format. */
 function toWireMessage(m: ChatMessage): Record<string, unknown> {
   if (m.role === 'tool') {
     return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
@@ -235,31 +185,11 @@ export class OpenAIProvider implements AIProvider {
     return this.client;
   }
 
-  /**
-   * Runs an attempt against each model in turn, moving on when the failure is
-   * one a different model could survive.
-   *
-   * A bad key or a malformed request will fail identically everywhere, so those
-   * stop immediately — retrying them would only multiply the latency. Overload,
-   * rate limits and exhausted credits are specific to a model or its pool, and
-   * those are exactly what the free shared pools produce.
-   */
-  /**
-   * When each recently failed model may be tried first again.
-   *
-   * Without this, a model that is out of credits or withdrawn was retried FIRST
-   * on every call — and one question makes several calls (tool rounds, the
-   * answer, its follow-ups, the thread title). Each paid a doomed round trip
-   * before reaching a model that works.
-   */
+  /** When each recently failed model may be tried first again. */
   private readonly coolingUntil = new Map<string, number>();
   /** When each model last failed, so a stale success cannot undo a fresh failure. */
   private readonly failedAt = new Map<string, number>();
-  /**
-   * Until when every free model is unusable because the account's daily free
-   * quota is spent. Unlike a cooldown this SKIPS models rather than reordering
-   * them: the reset time is known, and each attempt before it is a certain loss.
-   */
+  /** Until when every free model is unusable because the account's daily free quota is spent. */
   private freeQuotaResetsAt = 0;
 
   /** True while the account has no free requests left today. */
@@ -272,12 +202,7 @@ export class OpenAIProvider implements AIProvider {
     return new AppError(429, 'AI_QUOTA_EXHAUSTED', quotaExhaustedMessage(this.freeQuotaResetsAt));
   }
 
-  /**
-   * Models in the order to try them: those not cooling down first, in chain
-   * order, then the cooling ones. Cooling models are tried LAST rather than
-   * skipped, so an outage of every model still gets every model attempted —
-   * the cooldown only reorders, it never makes a request fail untried.
-   */
+  /** Models in the order to try them: those not cooling down first, in chain order, then the cooling ones. */
   private attemptOrder(now = Date.now()): string[] {
     const usable = this.chain.filter((m) => !this.quotaBlocks(m, now));
     const ready = usable.filter((m) => (this.coolingUntil.get(m) ?? 0) <= now);
@@ -285,19 +210,7 @@ export class OpenAIProvider implements AIProvider {
     return [...ready, ...cooling];
   }
 
-  /**
-   * Runs an attempt against each model in turn, moving on when the failure is
-   * one a different model could survive.
-   *
-   * Every model receives the SAME request — the full conversation, the attached
-   * files, every tool result so far — so a fallback picks up exactly where the
-   * failed model was, rather than starting a thinner conversation.
-   *
-   * A bad key or a malformed request will fail identically everywhere, so those
-   * stop immediately — retrying them would only multiply the latency. Overload,
-   * rate limits, exhausted credits and withdrawn models are specific to one
-   * model or its pool, and those are exactly what the free shared pools produce.
-   */
+  /** Runs an attempt against each model in turn, moving on when the failure is one a different model could survive. */
   private async withFallback(
     attempt: (model: string) => Promise<CompletionResult>,
     /** Called before a retry, so a partly-streamed answer can be discarded. */
@@ -306,22 +219,13 @@ export class OpenAIProvider implements AIProvider {
     let lastError: unknown;
     let lastModel = this.chain[0]!;
     const order = this.attemptOrder();
-    // Every model is free and the quota is spent: answer at once, without
-    // sending a request that is certain to be refused.
     if (order.length === 0) throw this.quotaError();
 
     for (const [index, model] of order.entries()) {
-      // An earlier model in THIS call may have just discovered the quota is gone.
       if (this.quotaBlocks(model)) continue;
       const startedAt = Date.now();
       try {
         const result = await attempt(model);
-        // Only a request that began AFTER the model's last failure proves it has
-        // recovered. Calls overlap — a question's follow-ups run alongside the
-        // next question — and a model that is nearly out of credits still
-        // completes small requests while refusing large ones. A small call that
-        // started first and finished later was clearing the cooldown a large
-        // call had just set, so every answer went back to paying a 402.
         if ((this.failedAt.get(model) ?? 0) < startedAt) {
           this.coolingUntil.delete(model);
           this.failedAt.delete(model);
@@ -331,8 +235,6 @@ export class OpenAIProvider implements AIProvider {
         }
         return result;
       } catch (err) {
-        // A stop is not a failure: no other model should be tried, and it must
-        // not be dressed up as an "AI request failed" error and logged as one.
         if (isAbort(err)) throw abortError();
         lastError = err;
         lastModel = model;
@@ -364,8 +266,6 @@ export class OpenAIProvider implements AIProvider {
       }
     }
 
-    // Out of models. When the free quota is part of why, that is the honest
-    // explanation: "wait a moment" is wrong when the wait is until tomorrow.
     if (this.freeQuotaResetsAt > Date.now()) {
       this.toAppError(lastError, lastModel); // logs the upstream detail
       throw this.quotaError();
@@ -397,11 +297,7 @@ export class OpenAIProvider implements AIProvider {
     };
   }
 
-  /**
-   * Streams the answer. Text is forwarded chunk by chunk; tool calls arrive in
-   * fragments across many chunks, so they are reassembled by index and returned
-   * whole — a half-built call cannot be run.
-   */
+  /** Streams the answer. */
   async stream(
     request: CompletionRequest,
     handlers: StreamHandlers,
@@ -451,17 +347,6 @@ export class OpenAIProvider implements AIProvider {
         }
       }
 
-      // A streamed tool call is dropped only when it has no NAME — without one
-      // there is nothing to dispatch. A missing id is survivable: it exists to
-      // pair the result message back to the call, so any stable stand-in works,
-      // and some providers never send one. Requiring it meant the model asked
-      // to read a file, the request was silently discarded, and the answer came
-      // back built on whatever it had already guessed.
-      // The SDK ends the iteration QUIETLY when the request is aborted, instead
-      // of throwing. Returned as-is, a stopped answer was indistinguishable from
-      // a finished one: it was saved without its "stopped" marker, as though the
-      // model had chosen to end there, and a title and follow-ups were then
-      // generated for the fragment. Stopping is not finishing; say so.
       if (request.signal?.aborted) throw abortError();
 
       const toolCalls: ToolCall[] = [...partial.entries()]
@@ -474,8 +359,6 @@ export class OpenAIProvider implements AIProvider {
         ...(toolCalls.length ? { toolCalls } : {}),
       };
     } catch (err) {
-      // Rethrown as-is: withFallback needs the real status to decide whether
-      // another model could do better. Converting here erased it.
       throw err;
     }
   }
@@ -490,8 +373,6 @@ export class OpenAIProvider implements AIProvider {
   ): Promise<CompletionResult> {
     const client = this.getClient();
     try {
-      // `reasoning` is an OpenRouter extension not in the OpenAI SDK types, so
-      // the body is assembled loosely and cast; the SDK forwards it verbatim.
       const body: Record<string, unknown> = {
         ...this.buildBody(request, model),
       };
@@ -502,8 +383,6 @@ export class OpenAIProvider implements AIProvider {
       )) as OpenAI.Chat.Completions.ChatCompletion;
 
       const message = response.choices[0]?.message;
-      // Prefer the answer content; some reasoning models leave content empty and
-      // put the text under `reasoning`, so fall back to that.
       let text = message?.content ?? '';
       if (!text && message) {
         const reasoning = (message as { reasoning?: unknown }).reasoning;
@@ -534,11 +413,9 @@ export class OpenAIProvider implements AIProvider {
   private toAppError(err: unknown, model: string = this.model): AppError {
     if (err instanceof OpenAI.APIError) {
       const detail = (err.error as { message?: string } | undefined)?.message ?? err.message;
-      // A connection failure carries no status; the reason is in the cause chain.
       const cause =
         err.status === undefined ? describeCause((err as { cause?: unknown }).cause) : '';
 
-      // The full upstream text stays here, where it is useful for debugging.
       logger.error(
         `AI request failed (${err.status ?? 'network'}) model=${model} ` +
           `baseURL=${this.baseURL ?? 'default'}: ${detail}${cause ? ` | cause: ${cause}` : ''}`,

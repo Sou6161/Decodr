@@ -45,7 +45,6 @@ export function UploadPage() {
         error={errorMessage}
       />
 
-      {/* What happens next, as the three stops the upload travels through. */}
       <div className="mt-10">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-subtle">After you upload</p>
         <ol className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0">

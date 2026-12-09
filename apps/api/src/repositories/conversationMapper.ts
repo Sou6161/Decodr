@@ -17,9 +17,6 @@ export function toMessageDto(model: MessageModel): Message {
     content: model.content,
     contextPaths: model.contextPaths,
     openedPaths: model.openedPaths,
-    // The model name is kept in the database for debugging but deliberately not
-    // sent to the browser — which provider answers is not the reader's concern,
-    // and shipping it means it shows up in devtools whatever the UI renders.
     followUps: model.followUps,
     truncated: model.truncated,
     feedback: model.feedback === 1 || model.feedback === -1 ? model.feedback : null,

@@ -1,9 +1,6 @@
 import type { SVGProps } from 'react';
 
-/**
- * Minimal hand-built icon set (no icon library). Each icon inherits color via
- * `currentColor` and sizes via width/height props.
- */
+/** Minimal hand-built icon set (no icon library). */
 type IconProps = SVGProps<SVGSVGElement>;
 
 function Base({ children, ...props }: IconProps & { children: React.ReactNode }) {
@@ -120,16 +117,11 @@ export const CompressIcon = (p: IconProps) => (
   </Base>
 );
 
-/**
- * Decodr logomark — a woven "loom": warp + weft threads crossing (over/under)
- * inside a diamond frame, with nodes at the joins. Weaving a codebase's threads
- * into structure.
- */
+/** Decodr logomark — a woven "loom": warp + weft threads crossing (over/under) inside a diamond frame, with nodes at the joins. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg className={className} width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
       <rect width="32" height="32" rx="9" fill="var(--color-primary)" />
-      {/* diamond frame */}
       <path
         d="M16 5 L27 16 L16 27 L5 16 Z"
         fill="none"
@@ -137,17 +129,13 @@ export function Logo({ className }: { className?: string }) {
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      {/* weft thread (over) */}
       <path d="M5 16 H27" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-      {/* warp thread (under — gapped where the weft crosses) */}
       <path d="M16 5 V12" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
       <path d="M16 20 V27" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-      {/* corner nodes */}
       <circle cx="16" cy="5" r="1.7" fill="#ffffff" />
       <circle cx="27" cy="16" r="1.7" fill="#ffffff" />
       <circle cx="16" cy="27" r="1.7" fill="#ffffff" />
       <circle cx="5" cy="16" r="1.7" fill="#ffffff" />
-      {/* the loom's knot */}
       <circle cx="16" cy="16" r="2.7" fill="var(--color-gold)" />
     </svg>
   );

@@ -1,11 +1,4 @@
-/**
- * Counts request handlers that are still running, so shutdown can wait for them.
- *
- * "The response has been sent" is not the same as "the handler is done". An
- * answer stream keeps writing to the database after its last byte goes out, and
- * a stopped answer saves its partial text only after the socket has closed. So
- * this tracks the handler's promise, not the HTTP connection.
- */
+/** Counts request handlers that are still running, so shutdown can wait for them. */
 
 let active = 0;
 const onIdle = new Set<() => void>();
@@ -27,10 +20,7 @@ export function inFlight(): number {
   return active;
 }
 
-/**
- * Resolves `true` once nothing is running, or `false` if the timeout passes
- * first. Never rejects: shutdown has to proceed either way.
- */
+/** Resolves `true` once nothing is running, or `false` if the timeout passes first. */
 export function drained(timeoutMs: number): Promise<boolean> {
   if (active === 0) return Promise.resolve(true);
   return new Promise((resolve) => {

@@ -1,11 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 
-/**
- * Chooses a ScriptKind per extension. React `.js`/`.jsx` files are parsed as
- * JSX so components in non-TS projects are still detected; `.ts` stays TS so
- * angle-bracket type assertions parse correctly.
- */
+/** Chooses a ScriptKind per extension. */
 export function scriptKindFor(filePath: string): ts.ScriptKind {
   const ext = path.extname(filePath).toLowerCase();
   switch (ext) {
@@ -38,11 +34,7 @@ export function isHookName(name: string): boolean {
   return /^use[A-Z0-9]/.test(name);
 }
 
-/**
- * `React.createElement(...)` / `createElement(...)` — the call JSX compiles to.
- * Components written without JSX syntax (older code, some libraries) render
- * this way, and were not recognised as components at all.
- */
+/** `React.createElement(...)` / `createElement(...)` — the call JSX compiles to. */
 function isCreateElementCall(n: ts.Node): n is ts.CallExpression {
   if (!ts.isCallExpression(n)) return false;
   const callee = n.expression;
@@ -81,25 +73,13 @@ export function rootTagIdentifier(tagName: ts.JsxTagNameExpression): string | nu
   return null;
 }
 
-/**
- * The tag as written when it is `Namespace.Member` (`UI.Button`), else null.
- * Kept whole so the graph can follow `import * as UI from './ui'` to the
- * file that declares `Button`.
- */
+/** The tag as written when it is `Namespace.Member` (`UI.Button`), else null. */
 function memberTag(tagName: ts.JsxTagNameExpression): string | null {
   if (!ts.isPropertyAccessExpression(tagName) || !ts.isIdentifier(tagName.expression)) return null;
   return `${tagName.expression.text}.${tagName.name.text}`;
 }
 
-/**
- * Collects the component tags rendered within a subtree — these are the
- * components this component renders (its outgoing graph edges).
- *
- * `Header` and `Motion.div` contribute their PascalCase root; `UI.Button`
- * also contributes the full member form, because a lowercase or PascalCase
- * namespace import is resolved through its member, not its root. The first
- * argument of `createElement(Header, …)` counts as a rendered tag too.
- */
+/** Collects the component tags rendered within a subtree — these are the components this component renders (its outgoing graph edges). */
 export function collectRenderedTags(node: ts.Node): string[] {
   const tags = new Set<string>();
   const visit = (n: ts.Node): void => {

@@ -27,7 +27,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
   const [showIsolated, setShowIsolated] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
-  // Which nodes take part in at least one relationship.
   const connectedIds = useMemo(() => {
     const set = new Set<string>();
     for (const e of graph.edges) {
@@ -39,7 +38,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
 
   const isolatedCount = graph.nodes.length - connectedIds.size;
 
-  // Adjacency for neighborhood focus.
   const neighbors = useMemo(() => {
     const map = new Map<string, Set<string>>();
     const add = (a: string, b: string) => {
@@ -52,7 +50,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
     return map;
   }, [graph.edges]);
 
-  // Filter to the connected subgraph unless the user opts to see everything.
   const filteredGraph = useMemo<RepositoryGraph>(() => {
     if (showIsolated) return graph;
     return { nodes: graph.nodes.filter((n) => connectedIds.has(n.id)), edges: graph.edges };
@@ -66,7 +63,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
     return new Set<string>([selectedId, ...(neighbors.get(selectedId) ?? [])]);
   }, [selectedId, neighbors]);
 
-  // Derive display nodes (pure — nodes aren't draggable, so no local node state).
   const nodes: ComponentFlowNode[] = useMemo(
     () =>
       laidOut.nodes.map((node) => {
@@ -81,7 +77,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
     [laidOut.nodes, query, focusSet, selectedId],
   );
 
-  // Edges: subtle by default; the selected node's edges light up.
   const edges: Edge[] = useMemo(
     () =>
       laidOut.edges.map((edge) => {
@@ -105,13 +100,11 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
     [nodes, selectedId],
   );
 
-  // Re-fit whenever the visible set or the container size changes.
   useEffect(() => {
     const id = window.setTimeout(() => fitView({ padding: 0.2, duration: 300 }), 80);
     return () => window.clearTimeout(id);
   }, [showIsolated, fullscreen, fitView]);
 
-  // Escape exits fullscreen.
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFullscreen(false);
@@ -130,7 +123,6 @@ function GraphViewInner({ graph }: { graph: RepositoryGraph }) {
           : 'h-[calc(100vh-15rem)] min-h-[460px] rounded-2xl',
       )}
     >
-      {/* Controls overlay */}
       <div className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2">
         <div className="flex w-56 items-center gap-2 rounded-xl border border-border glass px-3 py-2">
           <SearchIcon width={16} height={16} className="text-subtle" />

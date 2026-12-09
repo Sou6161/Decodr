@@ -17,7 +17,6 @@ describe('in-flight tracking', () => {
     void track(later(30));
     const started = Date.now();
     expect(await drained(5_000)).toBe(true);
-    // Resolved on completion, not by sitting out the whole timeout.
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 

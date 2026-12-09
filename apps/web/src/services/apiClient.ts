@@ -1,9 +1,6 @@
 import type { ApiError } from '@decodr/types';
 
-/**
- * In dev, Vite proxies "/api" to the backend, so a relative base works.
- * In production set VITE_API_BASE_URL to the API origin.
- */
+/** In dev, Vite proxies "/api" to the backend, so a relative base works. */
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 /** Error thrown by the API client, carrying the server's ApiError envelope. */
@@ -28,7 +25,6 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   const response = await fetch(`${BASE_URL}/api${path}`, {
     ...rest,
-    // Send the session cookie so the server can scope data to this visitor.
     credentials: 'include',
     headers: {
       ...(isFormData ? {} : body ? { 'Content-Type': 'application/json' } : {}),

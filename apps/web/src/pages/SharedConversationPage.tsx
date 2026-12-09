@@ -6,18 +6,7 @@ import { Markdown } from '@/features/explain/Markdown';
 import { UserBubble } from '@/features/explain/ChatMessages';
 import { useSharedConversation } from '@/features/explain/hooks';
 
-/**
- * A shared chat, read-only, for whoever holds the link.
- *
- * Deliberately outside the app shell: there is no session here and no project
- * behind the page. The transcript and the project's name are all the endpoint
- * returns, so there is nothing to navigate to — a visitor is a reader, not a
- * guest with limited access.
- *
- * Cited files are plain text on this page rather than buttons. Opening one
- * would mean serving source to anyone with the link, and sharing a
- * conversation is not sharing the codebase.
- */
+/** A shared chat, read-only, for whoever holds the link. */
 export function SharedConversationPage() {
   const { token = '' } = useParams();
   const { data, isLoading, error } = useSharedConversation(token);

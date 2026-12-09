@@ -1,9 +1,6 @@
 import type { Id, ISODateString } from './common.js';
 
-/**
- * Lifecycle of an uploaded repository as it moves through the pipeline:
- * upload → prepare files → scan → parse/analyze → ready.
- */
+/** Lifecycle of an uploaded repository as it moves through the pipeline: upload → prepare files → scan → parse/analyze → ready. */
 export const RepositoryStatus = {
   Pending: 'PENDING',
   Extracting: 'EXTRACTING',
